@@ -11,10 +11,12 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:#0F1420;color:#E
 .top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px}
 h1{margin:0;font-size:34px;letter-spacing:-.02em}
 .muted{color:#9AA4B8;font-size:13px}
-.tabs{display:flex;flex-wrap:wrap;gap:8px}
-button{font:600 14px Inter,system-ui,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid #2A3350;background:#171E30;color:#C4CBDB;cursor:pointer}
-button:focus-visible{outline:2px solid #E8B64C;outline-offset:2px}
-button.on{background:#E8B64C;border-color:#E8B64C;color:#1A1405}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+button,select,input{font:600 14px Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #2A3350;background:#171E30;color:#C4CBDB}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid #E8B64C;outline-offset:2px}
+button.on,button.go{background:#E8B64C;border-color:#E8B64C;color:#1A1405}
+button:disabled,select:disabled{opacity:.5;cursor:not-allowed}
 .main{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:24px}
 @media(max-width:820px){.main{grid-template-columns:1fr}}
 .card{background:#171E30;border:1px solid #2A3350;border-radius:16px;padding:8px 0;overflow-x:auto}
@@ -28,27 +30,44 @@ button.on{background:#E8B64C;border-color:#E8B64C;color:#1A1405}
 .bar{height:8px;border-radius:4px;background:#26304F;overflow:hidden}.bar i{display:block;height:100%;background:#E8B64C}
 .pc{font-size:13px;margin-top:4px;color:#C4CBDB}
 .box{background:#171E30;border:1px solid #2A3350;border-radius:16px;padding:20px}
-.box h2{margin:0 0 12px;font-size:15px}
-.pl{padding:10px 0;border-top:1px solid #222B45;font-size:14px}
+.box h2{margin:0 0 12px;font-size:16px}
+.pl{padding:10px 0;border-top:1px solid #222B45;font-size:14px;display:flex;justify-content:space-between;gap:12px}
+.form{display:grid;gap:12px}
+.form label{display:grid;gap:6px;font-size:14px;color:#C4CBDB}
+.form select,.form input{width:100%}
+.bets{border-collapse:collapse;width:100%;min-width:760px;font-size:14px}
+.bets th,.bets td{padding:12px 14px;text-align:left;border-top:1px solid #222B45}
+.bets th{font-size:13px;color:#9AA4B8;font-weight:500;border-top:0}
+.bets td.ok{color:#3DD6A3;font-weight:600}
 .legal{font-size:12px;color:#9AA4B8;line-height:1.5}
+.sec{display:flex;flex-direction:column;gap:24px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top">
     <div><h1>PlazaSide LOL</h1><p class="muted" id="estado" style="margin:6px 0 0">Cargando…</p></div>
-    <div class="tabs" id="tabs"></div>
+    <div style="display:grid;gap:8px"><div class="tabs" id="nav"></div><div class="tabs" id="tabs"></div></div>
   </div>
-  <div class="main">
+  <div class="main" id="vRanking">
     <div class="card" id="tabla"></div>
     <div class="box"><h2>Jugando ahora</h2><div id="live"></div><p class="muted" style="margin:12px 0 0">Se comprueba cada 15 minutos aproximadamente.</p></div>
   </div>
+  <div class="sec" id="vApuestas" style="display:none"></div>
   <p class="legal">PlazaSide LOL no está respaldado por Riot Games y no refleja las opiniones de Riot Games ni de nadie involucrado oficialmente en la producción o gestión de las propiedades de Riot Games. Riot Games y todas las propiedades asociadas son marcas comerciales o marcas registradas de Riot Games, Inc.</p>
 </div>
 <script>
+const SB_URL = '', SB_KEY = '', LIMITE_DIA = 3;
 const PERIODOS = { hoy: 'Hoy', semana: 'Semana', mes: 'Mes', todo: 'Todo' };
-let data = null, periodo = 'semana';
+const LIGAS = { IRON: 'Hierro', BRONZE: 'Bronce', SILVER: 'Plata', GOLD: 'Oro', PLATINUM: 'Platino', EMERALD: 'Esmeralda', DIAMOND: 'Diamante', MASTER: 'Maestro', GRANDMASTER: 'Gran Maestro', CHALLENGER: 'Aspirante' };
+const APUESTAS = [['ganadas', 'Quién ganará más partidas', 'w'], ['perdidas', 'Quién perderá más partidas', 'l'], ['muertes', 'Quién morirá más veces', 'd'], ['kills', 'Quién asesinará a más gente', 'k'], ['liga', 'Quién subirá o bajará de liga (3 puntos)', null], ['jugadas', 'Quién jugará más partidas', 'g'], ['asistencias', 'Quién tendrá más asistencias', 'a']];
+let data = null, periodo = 'semana', vista = 'ranking', filas = null;
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+const nombre = id => { const n = id.slice(0, id.lastIndexOf('#')); return data.jugadores.filter(j => j.id.startsWith(n + '#')).length > 1 ? id : n; };
+const mesKey = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+const sigMes = m => { const [y, n] = m.split('-').map(Number); return mesKey(new Date(y, n, 1)); };
+const MES = mesKey(new Date());
+
 function desdeMs() {
   const d = new Date();
   if (periodo === 'hoy') { d.setHours(0, 0, 0, 0); return d.getTime(); }
@@ -56,20 +75,40 @@ function desdeMs() {
   if (periodo === 'mes') return Date.now() - 30 * 864e5;
   return 0;
 }
-function render() {
-  const tabs = document.getElementById('tabs'); tabs.textContent = '';
-  for (const [k, v] of Object.entries(PERIODOS)) {
-    const b = el('button', k === periodo ? 'on' : '', v);
-    b.onclick = () => { periodo = k; render(); };
-    tabs.appendChild(b);
-  }
-  if (!data) return;
-  const from = desdeMs(), live = new Set(data.live || []);
-  const stats = data.jugadores.map(j => ({ id: j.id, nf: j.noEncontrado, g: 0, w: 0 }));
+function statsEntre(a, b) {
+  const S = {};
+  data.jugadores.forEach(j => S[j.id] = { g: 0, w: 0, l: 0, k: 0, d: 0, a: 0 });
   for (const m of Object.values(data.matches)) {
-    if (m.r || m.t < from || !data.colas.includes(m.q)) continue;
-    for (const s of stats) if (s.id in m.w) { s.g++; s.w += m.w[s.id]; }
+    if (m.r || m.t < a || m.t >= b || !data.colas.includes(m.q)) continue;
+    for (const id in m.p) { const s = S[id]; if (!s) continue; const [w, k, d, as] = m.p[id]; s.g++; s.w += w; s.l += 1 - w; s.k += k; s.d += d; s.a += as; }
   }
+  return S;
+}
+function statsMes(mes) { const [y, n] = mes.split('-').map(Number); return statsEntre(new Date(y, n - 1, 1).getTime(), new Date(y, n, 1).getTime()); }
+function lideres(S, c) { let mx = 0, L = []; for (const id in S) { const v = S[id][c]; if (v > mx) { mx = v; L = [id]; } else if (v === mx && v > 0) L.push(id); } return { L, mx }; }
+function ligaMes(mes, id) { return [data.base?.[mes]?.[id], data.base?.[sigMes(mes)]?.[id] ?? data.ranks?.[id]]; }
+function aciertos(mes, ap) {
+  const S = statsMes(mes), r = {};
+  for (const [k, , c] of APUESTAS) if (c) r[k] = ap[k] && lideres(S, c).L.includes(ap[k]) ? 1 : 0;
+  const l = ap.liga;
+  if (l && l.jugador) { const [i, f] = ligaMes(mes, l.jugador); r.liga = i && f && i !== f ? (f === l.liga ? 3 : 1) : 0; } else r.liga = 0;
+  return r;
+}
+const suma = r => Object.values(r).reduce((a, b) => a + b, 0);
+
+function render() {
+  const nav = document.getElementById('nav'), tabs = document.getElementById('tabs');
+  nav.textContent = ''; tabs.textContent = '';
+  [['ranking', 'Ranking'], ['apuestas', 'Apuestas']].forEach(([k, v]) => { const b = el('button', k === vista ? 'on' : '', v); b.onclick = () => { vista = k; render(); }; nav.appendChild(b); });
+  document.getElementById('vRanking').style.display = vista === 'ranking' ? '' : 'none';
+  document.getElementById('vApuestas').style.display = vista === 'apuestas' ? '' : 'none';
+  if (vista === 'ranking') for (const [k, v] of Object.entries(PERIODOS)) { const b = el('button', k === periodo ? 'on' : '', v); b.onclick = () => { periodo = k; render(); }; tabs.appendChild(b); }
+  if (!data) return;
+  if (vista === 'ranking') renderRanking(); else renderApuestas();
+}
+function renderRanking() {
+  const live = new Set(data.live || []), S = statsEntre(desdeMs(), Infinity);
+  const stats = data.jugadores.map(j => ({ id: j.id, nf: j.noEncontrado, ...S[j.id] }));
   stats.sort((a, b) => b.w - a.w || (b.g ? b.w / b.g : 0) - (a.g ? a.w / a.g : 0) || b.g - a.g);
   const t = document.getElementById('tabla'); t.textContent = '';
   const h = el('div', 'row h');
@@ -78,17 +117,111 @@ function render() {
   stats.forEach((s, i) => {
     const r = el('div', 'row'), pct = s.g ? Math.round(100 * s.w / s.g) : 0;
     r.appendChild(el('span', 'pos' + (i < 3 && s.g ? ' g' : ''), i + 1));
-    const n = el('span', 'nm', s.id.slice(0, s.id.lastIndexOf('#'))); n.title = s.id;
+    const n = el('span', 'nm', nombre(s.id)); n.title = s.id;
     n.appendChild(el('span', live.has(s.id) ? 'live' : 'off', s.nf ? 'ID no encontrado' : live.has(s.id) ? 'En partida' : 'Desconectado'));
     r.appendChild(n);
-    r.appendChild(el('span', 'n', s.g)); r.appendChild(el('span', 'n w', s.w)); r.appendChild(el('span', 'n l', s.g - s.w));
+    r.appendChild(el('span', 'n', s.g)); r.appendChild(el('span', 'n w', s.w)); r.appendChild(el('span', 'n l', s.l));
     const p = el('span'), bar = el('div', 'bar'), fill = el('i'); fill.style.width = pct + '%'; bar.appendChild(fill);
     p.appendChild(bar); p.appendChild(el('div', 'pc', s.g ? pct + '%' : '–')); r.appendChild(p);
     t.appendChild(r);
   });
   const l = document.getElementById('live'); l.textContent = '';
   if (!live.size) l.appendChild(el('div', 'muted', 'Nadie en partida ahora mismo.'));
-  for (const id of live) l.appendChild(el('div', 'pl', id.slice(0, id.lastIndexOf('#'))));
+  for (const id of live) l.appendChild(el('div', 'pl', nombre(id)));
+}
+async function cargar() {
+  if (!SB_URL) { filas = null; return; }
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/predicciones?select=*', { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY } });
+    filas = await r.json();
+    if (!Array.isArray(filas)) throw 0;
+  } catch { filas = undefined; }
+}
+function selJugador(vacio) {
+  const s = el('select'); s.appendChild(new Option(vacio, ''));
+  data.jugadores.forEach(j => s.appendChild(new Option(nombre(j.id), j.id)));
+  return s;
+}
+async function renderApuestas() {
+  const box = document.getElementById('vApuestas');
+  if (filas === null && SB_URL) await cargar();
+  box.textContent = '';
+  if (!SB_URL) { const b = el('div', 'box'); b.appendChild(el('p', 'muted', 'Las apuestas aún no están activadas.')); box.appendChild(b); return; }
+  if (filas === undefined) { const b = el('div', 'box'); b.appendChild(el('p', 'muted', 'No se pudieron cargar las apuestas. Recarga la página en un momento.')); box.appendChild(b); return; }
+  const abierto = new Date().getDate() <= LIMITE_DIA, delMes = filas.filter(f => f.mes === MES);
+  const f = el('div', 'box form');
+  f.appendChild(el('h2', '', 'Tus apuestas de ' + MES));
+  f.appendChild(el('p', 'muted', abierto ? 'Solo se puede apostar una vez y las apuestas no se pueden cambiar. Plazo: hasta el día ' + LIMITE_DIA + ' de este mes. Cada acierto vale 1 punto.' : 'El plazo para apostar este mes ya ha terminado.'));
+  const yo = selJugador('Elige quién eres'), campos = {};
+  const lb = (txt, ...cs) => { const l = el('label', '', txt); cs.forEach(c => l.appendChild(c)); f.appendChild(l); };
+  lb('¿Quién eres?', yo);
+  const pin = el('input'); pin.type = 'password'; pin.inputMode = 'numeric'; pin.maxLength = 4; pin.placeholder = '4 cifras'; pin.autocomplete = 'off';
+  lb('Tu código personal', pin);
+  for (const [k, txt] of APUESTAS) {
+    if (k === 'liga') { campos.lj = selJugador('Elige jugador'); campos.ll = el('select'); campos.ll.appendChild(new Option('Elige liga', '')); for (const [c, n] of Object.entries(LIGAS)) campos.ll.appendChild(new Option(n, c)); lb(txt, campos.lj, campos.ll); }
+    else { campos[k] = selJugador('Elige jugador'); lb(txt, campos[k]); }
+  }
+  const msg = el('p', 'muted'), btn = el('button', 'go', 'Guardar apuestas');
+  Object.values(campos).concat(yo, btn, pin).forEach(c => c.disabled = !abierto);
+  yo.onchange = () => {
+    const r = delMes.find(x => x.votante === yo.value), a = r ? r.apuestas : {};
+    for (const [k] of APUESTAS) if (k !== 'liga') campos[k].value = a[k] || '';
+    campos.lj.value = a.liga?.jugador || ''; campos.ll.value = a.liga?.liga || '';
+    const bloq = !abierto || !!r;
+    Object.values(campos).forEach(c => c.disabled = bloq); btn.disabled = bloq; pin.disabled = bloq;
+    msg.textContent = r ? 'Ya has apostado este mes. Estas son tus apuestas y no se pueden cambiar.' : '';
+  };
+  btn.onclick = async () => {
+    if (!yo.value) { msg.textContent = 'Elige primero quién eres.'; return; }
+    const ap = { liga: { jugador: campos.lj.value, liga: campos.ll.value } };
+    for (const [k] of APUESTAS) if (k !== 'liga') ap[k] = campos[k].value;
+    if (!/^\d{4}$/.test(pin.value)) { msg.textContent = 'Escribe tu código de 4 cifras.'; return; }
+    if (Object.values(ap).some(v => v === '') || !ap.liga.jugador || !ap.liga.liga) { msg.textContent = 'Rellena todas las apuestas.'; return; }
+    if (!confirm('Cuando guardes, no podrás cambiar tus apuestas. ¿Seguro?')) return;
+    btn.disabled = true; msg.textContent = 'Guardando…';
+    try {
+      const r = await fetch(SB_URL + '/rest/v1/rpc/apostar', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_mes: MES, p_votante: yo.value, p_pin: pin.value, p_apuestas: ap }) });
+      if (!r.ok) throw 0;
+      const res = await r.json();
+      if (res === 'ok' || res === 'ya') { await cargar(); renderApuestas(); return; }
+      msg.textContent = { pin: 'Código incorrecto.', plazo: 'El plazo para apostar ya ha terminado.', mes: 'Mes no válido.' }[res] || 'No se pudo guardar.';
+      btn.disabled = false;
+    } catch { msg.textContent = 'No se pudo guardar. Inténtalo otra vez.'; btn.disabled = false; }
+  };
+  f.appendChild(btn); f.appendChild(msg);
+  box.appendChild(f);
+
+  const S = statsMes(MES), ahora = el('div', 'box');
+  ahora.appendChild(el('h2', '', 'Quién va ganando ahora (provisional)'));
+  for (const [k, txt, c] of APUESTAS) {
+    let v;
+    if (c) { const { L, mx } = lideres(S, c); v = L.length ? L.map(nombre).join(', ') + ' (' + mx + ')' : 'Sin datos aún'; }
+    else { const cambios = data.jugadores.map(j => [j.id, ...ligaMes(MES, j.id)]).filter(([, i, fi]) => i && fi && i !== fi); v = cambios.length ? cambios.map(([id, i, fi]) => nombre(id) + ' ' + (LIGAS[i] || 'Sin liga') + ' → ' + (LIGAS[fi] || 'Sin liga')).join(', ') : 'Nadie ha cambiado de liga'; }
+    const p = el('div', 'pl'); p.appendChild(el('span', '', txt.replace(' (3 puntos)', ''))); p.appendChild(el('span', '', v)); ahora.appendChild(p);
+  }
+  box.appendChild(ahora);
+
+  const tabla = el('div', 'card'), t = el('table', 'bets'), hd = el('tr');
+  ['Apostador', ...APUESTAS.map(a => a[1].replace('Quién ', '').replace(' (3 puntos)', '')), 'Puntos'].forEach(x => hd.appendChild(el('th', '', x)));
+  t.appendChild(hd);
+  const lista = delMes.map(r => { const ac = aciertos(MES, r.apuestas); return { r, ac, pts: suma(ac) }; }).sort((a, b) => b.pts - a.pts);
+  for (const { r, ac, pts } of lista) {
+    const tr = el('tr'); tr.appendChild(el('td', '', nombre(r.votante)));
+    for (const [k] of APUESTAS) {
+      const v = k === 'liga' ? nombre(r.apuestas.liga.jugador) + ' → ' + (LIGAS[r.apuestas.liga.liga] || '') : nombre(r.apuestas[k]);
+      tr.appendChild(el('td', ac[k] ? 'ok' : '', v));
+    }
+    tr.appendChild(el('td', '', pts)); t.appendChild(tr);
+  }
+  if (!lista.length) { const tr = el('tr'), td = el('td', '', 'Todavía nadie ha apostado este mes.'); td.colSpan = 9; tr.appendChild(td); t.appendChild(tr); }
+  tabla.appendChild(t); box.appendChild(tabla);
+
+  const tot = {};
+  for (const r of filas) tot[r.votante] = (tot[r.votante] || 0) + suma(aciertos(r.mes, r.apuestas));
+  const gen = el('div', 'box'); gen.appendChild(el('h2', '', 'Clasificación general'));
+  Object.entries(tot).sort((a, b) => b[1] - a[1]).forEach(([id, p], i) => { const d = el('div', 'pl'); d.appendChild(el('span', '', (i + 1) + '. ' + nombre(id))); d.appendChild(el('span', '', p + ' pts')); gen.appendChild(d); });
+  if (!Object.keys(tot).length) gen.appendChild(el('p', 'muted', 'Aún no hay puntos.'));
+  box.appendChild(gen);
 }
 fetch('data.json', { cache: 'no-store' }).then(r => r.json()).then(d => {
   data = d;

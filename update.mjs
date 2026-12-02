@@ -4,7 +4,9 @@ if (!KEY) { console.error('Falta el secreto RIOT_API_KEY'); process.exit(1); }
 const cfg = JSON.parse(fs.readFileSync('config.json', 'utf8'));
 let old = {};
 try { old = JSON.parse(fs.readFileSync('data.json', 'utf8')); } catch {}
-const matches = old.matches || {};
+const matches = old.v === 2 ? old.matches || {} : {};
+const ranks = old.v === 2 ? old.ranks || {} : {};
+const base = old.v === 2 ? old.base || {} : {};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let last = 0;
 
@@ -26,9 +28,9 @@ async function api(host, path) {
 
 function save(live, notFound) {
   const out = {
-    desde: cfg.desde, colas: cfg.colas,
+    v: 2, desde: cfg.desde, colas: cfg.colas,
     jugadores: cfg.jugadores.map(id => (notFound.has(id) ? { id, noEncontrado: true } : { id })),
-    live, matches,
+    live, ranks, base, matches,
   };
   const { updatedAt, ...prev } = old;
   if (JSON.stringify(prev) === JSON.stringify(out)) return;
@@ -46,7 +48,7 @@ for (const id of cfg.jugadores) {
 
 let nuevos = 0;
 for (const [id, puuid] of Object.entries(puuids)) {
-  const ts = Object.values(matches).filter(m => m.w && id in m.w).map(m => m.t);
+  const ts = Object.values(matches).filter(m => m.p && id in m.p).map(m => m.t);
   const start = ts.length ? Math.max(desde, Math.floor(Math.max(...ts) / 1000) - 7200) : desde;
   const ids = [];
   for (let s = 0; ; s += 100) {
@@ -58,16 +60,27 @@ for (const [id, puuid] of Object.entries(puuids)) {
   for (const mid of ids.filter(x => !matches[x])) {
     const m = await api(cfg.routing, `/lol/match/v5/matches/${mid}`);
     if (!m) continue;
-    const inf = m.info, w = {};
-    for (const p of inf.participants) if (byPuuid[p.puuid]) w[byPuuid[p.puuid]] = p.win ? 1 : 0;
-    matches[mid] = { t: inf.gameEndTimestamp || inf.gameStartTimestamp + inf.gameDuration * 1000, q: inf.queueId, r: inf.gameDuration < 300 ? 1 : 0, w };
+    const inf = m.info, p = {};
+    for (const x of inf.participants) if (byPuuid[x.puuid]) p[byPuuid[x.puuid]] = [x.win ? 1 : 0, x.kills, x.deaths, x.assists];
+    matches[mid] = { t: inf.gameEndTimestamp || inf.gameStartTimestamp + inf.gameDuration * 1000, q: inf.queueId, r: inf.gameDuration < 300 ? 1 : 0, p };
     if (++nuevos % 50 === 0) save(old.live || [], notFound);
   }
 }
 
+const mes = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' }).slice(0, 7);
+for (const [id, puuid] of Object.entries(puuids)) {
+  try {
+    const e = await api(cfg.region, `/lol/league/v4/entries/by-puuid/${puuid}`);
+    if (!e) continue;
+    const s = e.find(x => x.queueType === 'RANKED_SOLO_5x5');
+    ranks[id] = s ? s.tier : 'UNRANKED';
+    (base[mes] ||= {})[id] ??= ranks[id];
+  } catch { console.log('Sin liga de', id); }
+}
+
 const live = [];
 for (const [id, puuid] of Object.entries(puuids)) {
-  try { if (await api(cfg.region, `/lol/spectator/v5/active-games/by-summoner/${puuid}`)) live.push(id); } catch (e) { console.log('Sin dato en vivo de', id); }
+  try { if (await api(cfg.region, `/lol/spectator/v5/active-games/by-summoner/${puuid}`)) live.push(id); } catch { console.log('Sin dato en vivo de', id); }
 }
 save(live, notFound);
 console.log(`Listo: ${nuevos} partidas nuevas, ${live.length} en partida.`);
