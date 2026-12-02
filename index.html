@@ -57,7 +57,8 @@ button:disabled,select:disabled{opacity:.5;cursor:not-allowed}
   <p class="legal">PlazaSide LOL no está respaldado por Riot Games y no refleja las opiniones de Riot Games ni de nadie involucrado oficialmente en la producción o gestión de las propiedades de Riot Games. Riot Games y todas las propiedades asociadas son marcas comerciales o marcas registradas de Riot Games, Inc.</p>
 </div>
 <script>
-const SB_URL = '', SB_KEY = '', LIMITE_DIA = 3;
+const SB_URL = 'https://dqpsboabkoxkypbphskz.supabase.co', SB_KEY = 'sb_publishable_qzKLNZuZv_oX5-J4JoVW6w_HA0_SrIb', LIMITE_DIA = 3;
+const cab = () => { const h = { apikey: SB_KEY }; if (SB_KEY.startsWith('eyJ')) h.Authorization = 'Bearer ' + SB_KEY; return h; };
 const PERIODOS = { hoy: 'Hoy', semana: 'Semana', mes: 'Mes', todo: 'Todo' };
 const LIGAS = { IRON: 'Hierro', BRONZE: 'Bronce', SILVER: 'Plata', GOLD: 'Oro', PLATINUM: 'Platino', EMERALD: 'Esmeralda', DIAMOND: 'Diamante', MASTER: 'Maestro', GRANDMASTER: 'Gran Maestro', CHALLENGER: 'Aspirante' };
 const APUESTAS = [['ganadas', 'Quién ganará más partidas', 'w'], ['perdidas', 'Quién perderá más partidas', 'l'], ['muertes', 'Quién morirá más veces', 'd'], ['kills', 'Quién asesinará a más gente', 'k'], ['liga', 'Quién subirá o bajará de liga (3 puntos)', null], ['jugadas', 'Quién jugará más partidas', 'g'], ['asistencias', 'Quién tendrá más asistencias', 'a']];
@@ -132,7 +133,7 @@ function renderRanking() {
 async function cargar() {
   if (!SB_URL) { filas = null; return; }
   try {
-    const r = await fetch(SB_URL + '/rest/v1/predicciones?select=*', { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY } });
+    const r = await fetch(SB_URL + '/rest/v1/predicciones?select=*', { headers: cab() });
     filas = await r.json();
     if (!Array.isArray(filas)) throw 0;
   } catch { filas = undefined; }
@@ -180,7 +181,7 @@ async function renderApuestas() {
     if (!confirm('Cuando guardes, no podrás cambiar tus apuestas. ¿Seguro?')) return;
     btn.disabled = true; msg.textContent = 'Guardando…';
     try {
-      const r = await fetch(SB_URL + '/rest/v1/rpc/apostar', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_mes: MES, p_votante: yo.value, p_pin: pin.value, p_apuestas: ap }) });
+      const r = await fetch(SB_URL + '/rest/v1/rpc/apostar', { method: 'POST', headers: { ...cab(), 'Content-Type': 'application/json' }, body: JSON.stringify({ p_mes: MES, p_votante: yo.value, p_pin: pin.value, p_apuestas: ap }) });
       if (!r.ok) throw 0;
       const res = await r.json();
       if (res === 'ok' || res === 'ya') { await cargar(); renderApuestas(); return; }
