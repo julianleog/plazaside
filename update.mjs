@@ -7,6 +7,7 @@ try { old = JSON.parse(fs.readFileSync('data.json', 'utf8')); } catch {}
 const matches = old.v === 2 ? old.matches || {} : {};
 const ranks = old.v === 2 ? old.ranks || {} : {};
 const base = old.v === 2 ? old.base || {} : {};
+const rangos = old.v === 2 ? old.rangos || {} : {};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let last = 0;
 
@@ -30,11 +31,11 @@ function save(live, notFound) {
   const out = {
     v: 2, desde: cfg.desde, colas: cfg.colas,
     jugadores: cfg.jugadores.map(id => (notFound.has(id) ? { id, noEncontrado: true } : { id })),
-    live, ranks, base, matches,
+    live, ranks, rangos, base, matches,
   };
-  const { updatedAt, ...prev } = old;
-  if (JSON.stringify(prev) === JSON.stringify(out)) return;
-  fs.writeFileSync('data.json', JSON.stringify({ updatedAt: new Date().toISOString(), ...out }));
+  const { updatedAt, checkedAt, ...prev } = old;
+  const igual = JSON.stringify(prev) === JSON.stringify(out), ahora = new Date().toISOString();
+  fs.writeFileSync('data.json', JSON.stringify({ updatedAt: igual ? updatedAt : ahora, checkedAt: ahora, ...out }));
 }
 
 const desde = Math.floor(new Date(cfg.desde).getTime() / 1000);
@@ -74,13 +75,21 @@ for (const [id, puuid] of Object.entries(puuids)) {
     if (!e) continue;
     const s = e.find(x => x.queueType === 'RANKED_SOLO_5x5');
     ranks[id] = s ? s.tier : 'UNRANKED';
+    rangos[id] = s ? [s.tier, s.rank, s.leaguePoints] : null;
     (base[mes] ||= {})[id] ??= ranks[id];
   } catch { console.log('Sin liga de', id); }
 }
 
 const live = [];
 for (const [id, puuid] of Object.entries(puuids)) {
-  try { if (await api(cfg.region, `/lol/spectator/v5/active-games/by-summoner/${puuid}`)) live.push(id); } catch { console.log('Sin dato en vivo de', id); }
+  for (let intento = 1; intento <= 2; intento++) {
+    try {
+      const g = await api(cfg.region, `/lol/spectator/v5/active-games/by-summoner/${puuid}`);
+      console.log('En vivo:', id, g ? 'SI' : 'no');
+      if (g) live.push(id);
+      break;
+    } catch (e) { console.log('Fallo en vivo de', id, '(intento', intento + '):', e.message); await sleep(2000); }
+  }
 }
 save(live, notFound);
 console.log(`Listo: ${nuevos} partidas nuevas, ${live.length} en partida.`);
