@@ -63,7 +63,7 @@ for (const [id, puuid] of Object.entries(puuids)) {
     if (!m) continue;
     const inf = m.info, p = {};
     for (const x of inf.participants) if (byPuuid[x.puuid]) p[byPuuid[x.puuid]] = [x.win ? 1 : 0, x.kills, x.deaths, x.assists];
-    matches[mid] = { t: inf.gameEndTimestamp || inf.gameStartTimestamp + inf.gameDuration * 1000, q: inf.queueId, r: inf.gameDuration < 300 ? 1 : 0, p };
+    matches[mid] = { s: inf.gameStartTimestamp, t: inf.gameEndTimestamp || inf.gameStartTimestamp + inf.gameDuration * 1000, q: inf.queueId, r: inf.gameDuration < 300 ? 1 : 0, p };
     if (++nuevos % 50 === 0) save(old.live || [], notFound);
   }
 }

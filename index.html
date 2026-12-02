@@ -60,6 +60,20 @@ dialog::backdrop{background:rgba(5,8,15,.72)}
 .tile b{font-size:28px;font-variant-numeric:tabular-nums}
 .tiles.s .tile b{font-size:20px}
 .tile span{font-size:12px;color:#9AA4B8}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.ch{min-height:40px;padding:0 14px;border-radius:999px}
+.ch.on{background:#E8B64C;border-color:#E8B64C;color:#1A1405}
+.ch small{font-size:11px;font-weight:500;margin-left:6px;color:#9AA4B8}
+.pcard{background:#171E30;border:1px solid #2A3350;border-radius:16px;padding:18px;display:grid;gap:12px;align-content:start}
+.pcard.ok{border-color:#3DD6A3}
+.pt{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.pt h3{margin:0;font-size:16px}
+.badge{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:#26304F;color:#E8B64C;white-space:nowrap}
+.prog{height:8px;border-radius:4px;background:#26304F;overflow:hidden}.prog i{display:block;height:100%;background:#3DD6A3}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.saldo{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center}.saldo b{font-size:26px;color:#E8B64C}
+.est-ganada{color:#3DD6A3}.est-perdida{color:#F0869A}.est-abierta{color:#E8B64C}.est-anulada{color:#9AA4B8}
+.box h2:not(:first-child){margin-top:8px}
 @media(max-width:820px){.main{grid-template-columns:1fr}}
 @media(max-width:640px){
   body{padding:20px 14px calc(96px + env(safe-area-inset-bottom))}
@@ -210,12 +224,59 @@ function renderPerfil() {
   w.appendChild(el('p', 'muted', 'Periodo: ' + PERIODOS[periodo] + '. KDA = (asesinatos + asistencias) / muertes.'));
   d.appendChild(w);
 }
+let sub = 'apostar', yo = sessionStorage.getItem('yo') || '', pinV = sessionStorage.getItem('pin') || '', vivas = [], resultados = [], ELEG = [], borrador = {};
+let sel = { jugador: '', tipo: 'win', dir: 'mas', linea: 3, ficha: 1 };
+const INICIAL = 5, f1 = x => String(Math.round(Number(x) * 100) / 100);
+const TIPOS = [['win', 'Gana'], ['lose', 'Pierde'], ['k', 'Asesinatos'], ['a', 'Asistencias'], ['d', 'Muertes']];
+const STAT = ['k', 'a', 'd'];
+function prepara() { ELEG = Object.values(data.matches).filter(m => !m.r && data.colas.includes(m.q)).sort((a, b) => a.t - b.t); }
+function tester(b) {
+  if (b.tipo === 'win') return v => v[0] === 1;
+  if (b.tipo === 'lose') return v => v[0] === 0;
+  const i = { k: 1, d: 2, a: 3 }[b.tipo], x = Number(b.linea);
+  return b.dir === 'mas' ? v => v[i] > x : v => v[i] < x;
+}
+function cuota(b) {
+  const t0 = Date.parse(b.creada), f = tester(b), E = ELEG.filter(m => m.t < t0);
+  let c = 0, n = 0;
+  for (const m of E.slice(-300)) for (const id in m.p) { n++; if (f(m.p[id])) c++; }
+  const pg = (c + 1) / (n + 2);
+  let c2 = 0, n2 = 0;
+  for (const m of E.filter(m => b.jugador in m.p).slice(-30)) { n2++; if (f(m.p[b.jugador])) c2++; }
+  const p = Math.min(.95, Math.max(.05, (c2 + 4 * pg) / (n2 + 4)));
+  return Math.min(10, Math.max(1.05, Math.round(0.9 / p * 20) / 20));
+}
+function resolver(b) {
+  const t0 = Date.parse(b.creada), c = cuota(b);
+  const m = ELEG.find(m => b.jugador in m.p && (m.s || m.t) > t0);
+  if (!m) return { c, est: Date.now() - t0 > 7 * 864e5 ? 'anulada' : 'abierta' };
+  return { c, est: tester(b)(m.p[b.jugador]) ? 'ganada' : 'perdida' };
+}
+function cuenta(votante, mes) {
+  let saldo = INICIAL, juego = 0, g = 0, p = 0;
+  for (const r of resultados) {
+    if (r.b.votante !== votante || mesKey(new Date(r.b.creada)) !== mes) continue;
+    const f = Number(r.b.ficha);
+    if (r.est === 'ganada') { saldo += f * (r.c - 1); g++; } else if (r.est === 'perdida') { saldo -= f; p++; } else if (r.est === 'abierta') juego += f;
+  }
+  return { saldo, juego, disp: saldo - juego, g, p };
+}
+function desc(b) {
+  const n = nombre(b.jugador);
+  if (b.tipo === 'win') return n + ' gana';
+  if (b.tipo === 'lose') return n + ' pierde';
+  return n + ': ' + (b.dir === 'mas' ? 'más de ' : 'menos de ') + Number(b.linea) + ' ' + { k: 'asesinatos', a: 'asistencias', d: 'muertes' }[b.tipo];
+}
+function lineaApuesta(r) {
+  const d = el('div', 'pl'), g = r.est === 'ganada' ? '+' + f1(r.b.ficha * (r.c - 1)) : r.est === 'perdida' ? '−' + f1(r.b.ficha) : r.est === 'abierta' ? 'en juego' : 'devuelta';
+  d.append(el('span', '', desc(r.b) + ' · ' + f1(r.b.ficha) + ' fichas · ×' + r.c.toFixed(2)), el('span', 'est-' + r.est, g));
+  return d;
+}
 async function cargar() {
-  if (!SB_URL) { filas = null; return; }
   try {
-    const r = await fetch(SB_URL + '/rest/v1/predicciones?select=*', { headers: cab() });
-    filas = await r.json();
-    if (!Array.isArray(filas)) throw 0;
+    const [a, b] = await Promise.all(['predicciones', 'apuestas_vivo'].map(t => fetch(SB_URL + '/rest/v1/' + t + '?select=*', { headers: cab() }).then(r => r.json())));
+    if (!Array.isArray(a) || !Array.isArray(b)) throw 0;
+    filas = a; vivas = b;
   } catch { filas = undefined; }
 }
 function selJugador(vacio) {
@@ -223,55 +284,130 @@ function selJugador(vacio) {
   data.jugadores.forEach(j => s.appendChild(new Option(nombre(j.id), j.id)));
   return s;
 }
+const chips = (items, activo, alPulsar, bloqueado) => {
+  const c = el('div', 'chips');
+  items.forEach(([k, v, extra]) => { const b = el('button', 'ch' + (k === activo ? ' on' : ''), v); if (extra) { b.disabled = true; b.appendChild(el('small', '', extra)); } if (bloqueado) b.disabled = true; b.onclick = () => alPulsar(k); c.appendChild(b); });
+  return c;
+};
 async function renderApuestas() {
   const box = document.getElementById('vApuestas');
-  if (filas === null && SB_URL) await cargar();
+  if (filas === null) await cargar();
   box.textContent = '';
-  if (!SB_URL) { const b = el('div', 'box'); b.appendChild(el('p', 'muted', 'Las apuestas aún no están activadas.')); box.appendChild(b); return; }
   if (filas === undefined) { const b = el('div', 'box'); b.appendChild(el('p', 'muted', 'No se pudieron cargar las apuestas. Recarga la página en un momento.')); box.appendChild(b); return; }
-  const abierto = new Date().getDate() <= LIMITE_DIA, delMes = filas.filter(f => f.mes === MES);
-  const f = el('div', 'box form');
-  f.appendChild(el('h2', '', 'Tus apuestas de ' + MES));
-  f.appendChild(el('p', 'muted', 'Solo se puede apostar una vez y las apuestas no se pueden cambiar. Plazo: hasta el día ' + LIMITE_DIA + ' de este mes. Cada acierto vale 1 punto.'));
-  const yo = selJugador('Elige quién eres'), campos = {};
-  const lb = (txt, ...cs) => { const l = el('label', '', txt); cs.forEach(c => l.appendChild(c)); f.appendChild(l); };
-  lb('¿Quién eres?', yo);
-  const pin = el('input'); pin.type = 'password'; pin.inputMode = 'numeric'; pin.maxLength = 4; pin.placeholder = '4 cifras'; pin.autocomplete = 'off';
-  lb('Tu código personal', pin);
-  for (const [k, txt] of APUESTAS) {
-    if (k === 'liga') { campos.lj = selJugador('Elige jugador'); campos.ll = el('select'); campos.ll.appendChild(new Option('Elige liga', '')); for (const [c, n] of Object.entries(LIGAS)) campos.ll.appendChild(new Option(n, c)); lb(txt, campos.lj, campos.ll); }
-    else { campos[k] = selJugador('Elige jugador'); lb(txt, campos[k]); }
-  }
-  const msg = el('p', 'muted'), btn = el('button', 'go', 'Guardar apuestas');
-  Object.values(campos).concat(yo, btn, pin).forEach(c => c.disabled = !abierto);
-  yo.onchange = () => {
-    const r = delMes.find(x => x.votante === yo.value), a = r ? r.apuestas : {};
-    for (const [k] of APUESTAS) if (k !== 'liga') campos[k].value = a[k] || '';
-    campos.lj.value = a.liga?.jugador || ''; campos.ll.value = a.liga?.liga || '';
-    const bloq = !abierto || !!r;
-    Object.values(campos).forEach(c => c.disabled = bloq); btn.disabled = bloq; pin.disabled = bloq;
-    msg.textContent = r ? 'Ya has apostado este mes. Estas son tus apuestas y no se pueden cambiar.' : '';
+  resultados = vivas.map(b => ({ b, ...resolver(b) }));
+  const id = el('div', 'box saldo'), s = selJugador('¿Quién eres?'), pi = el('input'), go = el('button', 'go', 'Entrar');
+  s.value = yo; pi.type = 'password'; pi.inputMode = 'numeric'; pi.maxLength = 4; pi.placeholder = 'Tu código'; pi.autocomplete = 'off'; pi.value = pinV;
+  go.onclick = () => { yo = s.value; pinV = pi.value; sessionStorage.setItem('yo', yo); sessionStorage.setItem('pin', pinV); renderApuestas(); };
+  id.append(s, pi, go);
+  if (yo) { const c = cuenta(yo, MES), x = el('div'); x.appendChild(el('b', '', f1(c.disp) + ' fichas')); x.appendChild(el('div', 'muted', f1(c.juego) + ' en juego · ' + f1(c.saldo) + ' en total este mes')); id.appendChild(x); }
+  box.appendChild(id);
+  const sg = el('div', 'seg'); segmento(sg, [['apostar', 'Apostar'], ['mis', 'Mis apuestas'], ['pred', 'Predicciones'], ['clas', 'Clasificación']], sub, k => { sub = k; renderApuestas(); });
+  box.appendChild(sg);
+  ({ apostar: tabApostar, mis: tabMis, pred: tabPred, clas: tabClas })[sub](box);
+}
+function tabApostar(box) {
+  const live = new Set(data.live || []), f = el('div', 'box form');
+  f.appendChild(el('h2', '', '1. Elige jugador'));
+  f.appendChild(chips(data.jugadores.map(j => [j.id, nombre(j.id), live.has(j.id) ? 'en partida' : '']), sel.jugador, k => { sel.jugador = k; renderApuestas(); }));
+  f.appendChild(el('h2', '', '2. ¿Qué apuestas sobre su siguiente partida?'));
+  f.appendChild(chips(TIPOS, sel.tipo, k => { sel.tipo = k; renderApuestas(); }));
+  const prev = el('p', 'muted'), btn = el('button', 'go', 'Apostar'), msg = el('p', 'muted');
+  const act = () => {
+    const d = cuenta(yo, MES).disp;
+    if (!sel.jugador) { prev.textContent = 'Elige un jugador.'; btn.disabled = true; return; }
+    const c = cuota({ ...sel, creada: new Date().toISOString() });
+    prev.textContent = 'Cuota ×' + c.toFixed(2) + ' · si aciertas ganas ' + f1(sel.ficha * (c - 1)) + ' fichas (recibes ' + f1(sel.ficha * c) + ')';
+    btn.disabled = !yo || !(sel.ficha > 0) || sel.ficha > d + 1e-9;
+    msg.textContent = !yo ? 'Elige quién eres arriba y pulsa Entrar.' : sel.ficha > d ? 'No tienes tantas fichas disponibles.' : '';
   };
+  if (STAT.includes(sel.tipo)) {
+    f.appendChild(chips([['mas', 'Más de'], ['menos', 'Menos de']], sel.dir, k => { sel.dir = k; renderApuestas(); }));
+    const l = el('label', '', 'Cuántos (X)'), i = el('input'); i.type = 'number'; i.min = 0; i.max = 99; i.step = 1; i.value = sel.linea; i.oninput = () => { sel.linea = Number(i.value); act(); }; l.appendChild(i); f.appendChild(l);
+  }
+  f.appendChild(el('h2', '', '3. ¿Cuántas fichas?'));
+  const l2 = el('label', '', 'Fichas'), i2 = el('input'); i2.type = 'number'; i2.min = 0.5; i2.step = 0.5; i2.value = sel.ficha; i2.oninput = () => { sel.ficha = Number(i2.value); act(); };
+  l2.appendChild(i2); f.appendChild(l2);
+  f.appendChild(chips([['1', '1'], ['2', '2'], ['todo', 'Todas']], '', k => { sel.ficha = k === 'todo' ? Math.floor(cuenta(yo, MES).disp * 2) / 2 : Number(k); i2.value = sel.ficha; act(); }));
+  f.appendChild(prev); f.appendChild(btn); f.appendChild(msg);
+  f.appendChild(el('p', 'muted', 'Cuenta para la primera partida que empiece después de apostar. Si el jugador está en partida, espera a que termine para apostar. Si no juega en 7 días, se te devuelven las fichas.'));
   btn.onclick = async () => {
-    if (!yo.value) { msg.textContent = 'Elige primero quién eres.'; return; }
-    const ap = { liga: { jugador: campos.lj.value, liga: campos.ll.value } };
-    for (const [k] of APUESTAS) if (k !== 'liga') ap[k] = campos[k].value;
-    if (!/^\d{4}$/.test(pin.value)) { msg.textContent = 'Escribe tu código de 4 cifras.'; return; }
-    if (Object.values(ap).some(v => v === '') || !ap.liga.jugador || !ap.liga.liga) { msg.textContent = 'Rellena todas las apuestas.'; return; }
-    if (!confirm('Cuando guardes, no podrás cambiar tus apuestas. ¿Seguro?')) return;
+    if (!/^\d{4}$/.test(pinV)) { msg.textContent = 'Escribe tu código de 4 cifras arriba y pulsa Entrar.'; return; }
+    if ((data.live || []).includes(sel.jugador)) { msg.textContent = 'Ese jugador está en partida. Espera a que termine.'; return; }
     btn.disabled = true; msg.textContent = 'Guardando…';
     try {
-      const r = await fetch(SB_URL + '/rest/v1/rpc/apostar', { method: 'POST', headers: { ...cab(), 'Content-Type': 'application/json' }, body: JSON.stringify({ p_mes: MES, p_votante: yo.value, p_pin: pin.value, p_apuestas: ap }) });
+      const st = STAT.includes(sel.tipo);
+      const r = await fetch(SB_URL + '/rest/v1/rpc/apostar_vivo', { method: 'POST', headers: { ...cab(), 'Content-Type': 'application/json' }, body: JSON.stringify({ p_votante: yo, p_pin: pinV, p_jugador: sel.jugador, p_tipo: sel.tipo, p_dir: st ? sel.dir : null, p_linea: st ? sel.linea : null, p_ficha: sel.ficha }) });
       if (!r.ok) throw 0;
       const res = await r.json();
-      if (res === 'ok' || res === 'ya') { await cargar(); renderApuestas(); return; }
-      msg.textContent = { pin: 'Código incorrecto.', plazo: 'El plazo para apostar ya ha terminado.', mes: 'Mes no válido.' }[res] || 'No se pudo guardar.';
-      btn.disabled = false;
-    } catch { msg.textContent = 'No se pudo guardar. Inténtalo otra vez.'; btn.disabled = false; }
+      if (res === 'ok') { await cargar(); sub = 'mis'; renderApuestas(); return; }
+      msg.textContent = { pin: 'Código incorrecto.', datos: 'Datos no válidos.' }[res] || 'No se pudo guardar.';
+    } catch { msg.textContent = 'No se pudo guardar. Inténtalo otra vez.'; }
+    btn.disabled = false;
   };
-  f.appendChild(btn); f.appendChild(msg);
-  box.appendChild(f);
-
+  box.appendChild(f); act();
+}
+function tabMis(box) {
+  const m = resultados.filter(r => r.b.votante === yo).sort((a, b) => Date.parse(b.b.creada) - Date.parse(a.b.creada)), c = el('div', 'box');
+  c.appendChild(el('h2', '', 'Mis apuestas'));
+  if (!yo) c.appendChild(el('p', 'muted', 'Elige quién eres arriba y pulsa Entrar.')); else if (!m.length) c.appendChild(el('p', 'muted', 'Todavía no has apostado.'));
+  m.forEach(r => c.appendChild(lineaApuesta(r)));
+  box.appendChild(c);
+  const o = resultados.filter(r => r.est === 'abierta'), c2 = el('div', 'box');
+  c2.appendChild(el('h2', '', 'En juego ahora (todos)'));
+  if (!o.length) c2.appendChild(el('p', 'muted', 'No hay apuestas abiertas.'));
+  o.forEach(r => { const d = el('div', 'pl'); d.append(el('span', '', nombre(r.b.votante) + ' → ' + desc(r.b)), el('span', 'est-abierta', f1(r.b.ficha) + ' fichas ×' + r.c.toFixed(2))); c2.appendChild(d); });
+  box.appendChild(c2);
+}
+function tabClas(box) {
+  const c = el('div', 'box'); c.appendChild(el('h2', '', 'Fichas de ' + MES));
+  data.jugadores.map(j => ({ id: j.id, ...cuenta(j.id, MES) })).sort((a, b) => b.saldo - a.saldo).forEach((x, i) => { const d = el('div', 'pl'); d.append(el('span', '', (i + 1) + '. ' + nombre(x.id) + ' (' + x.g + ' ganadas, ' + x.p + ' perdidas)'), el('span', '', f1(x.saldo) + ' fichas')); c.appendChild(d); });
+  box.appendChild(c);
+  const tot = {};
+  for (const r of filas) tot[r.votante] = (tot[r.votante] || 0) + suma(aciertos(r.mes, r.apuestas));
+  const g = el('div', 'box'); g.appendChild(el('h2', '', 'Puntos de las predicciones (todos los meses)'));
+  Object.entries(tot).sort((a, b) => b[1] - a[1]).forEach(([id, p], i) => { const d = el('div', 'pl'); d.append(el('span', '', (i + 1) + '. ' + nombre(id)), el('span', '', p + ' pts')); g.appendChild(d); });
+  if (!Object.keys(tot).length) g.appendChild(el('p', 'muted', 'Aún no hay puntos.'));
+  box.appendChild(g);
+}
+function tabPred(box) {
+  const abierto = new Date().getDate() <= LIMITE_DIA, delMes = filas.filter(f => f.mes === MES), mia = yo ? delMes.find(x => x.votante === yo) : null;
+  const A = mia ? mia.apuestas : borrador, bloq = !!mia || !abierto || !yo;
+  const hechas = APUESTAS.filter(([k]) => k === 'liga' ? A.liga && A.liga.jugador && A.liga.liga : A[k]).length;
+  const cab0 = el('div', 'box');
+  cab0.appendChild(el('h2', '', 'Predicciones de ' + MES));
+  cab0.appendChild(el('p', 'muted', !yo ? 'Elige quién eres arriba y pulsa Entrar.' : mia ? 'Ya has apostado este mes. No se pueden cambiar.' : !abierto ? 'El plazo ya ha terminado.' : 'Rellena las 7 y guarda. Solo se puede una vez. Plazo: hasta el día ' + LIMITE_DIA + '.'));
+  const pr = el('div', 'prog'), pi = el('i'); pi.style.width = Math.round(hechas / 7 * 100) + '%'; pr.appendChild(pi); cab0.appendChild(pr); cab0.appendChild(el('p', 'muted', hechas + ' de 7 completadas'));
+  box.appendChild(cab0);
+  const cols = el('div', 'cols'), jug = data.jugadores.map(j => [j.id, nombre(j.id)]);
+  for (const [k, txt] of APUESTAS) {
+    const liga3 = k === 'liga', ok = liga3 ? A.liga && A.liga.jugador && A.liga.liga : A[k], c = el('div', 'pcard' + (ok ? ' ok' : '')), t = el('div', 'pt');
+    t.appendChild(el('h3', '', txt.replace(' (3 puntos)', ''))); t.appendChild(el('span', 'badge', liga3 ? '+3 puntos' : '+1 punto')); c.appendChild(t);
+    if (liga3) {
+      c.appendChild(chips(jug, A.liga && A.liga.jugador, v => { borrador.liga = { ...(borrador.liga || {}), jugador: v }; renderApuestas(); }, bloq));
+      c.appendChild(el('p', 'muted', '¿A qué liga llegará?'));
+      c.appendChild(chips(Object.entries(LIGAS), A.liga && A.liga.liga, v => { borrador.liga = { ...(borrador.liga || {}), liga: v }; renderApuestas(); }, bloq));
+      c.appendChild(el('p', 'muted', 'Si acierta que cambia de liga pero no cuál, ganas 1 punto.'));
+    } else c.appendChild(chips(jug, A[k], v => { borrador[k] = v; renderApuestas(); }, bloq));
+    cols.appendChild(c);
+  }
+  box.appendChild(cols);
+  if (!mia && abierto && yo) {
+    const b = el('button', 'go', 'Guardar mis 7 predicciones'), m = el('p', 'muted'); b.disabled = hechas < 7;
+    b.onclick = async () => {
+      if (!/^\d{4}$/.test(pinV)) { m.textContent = 'Escribe tu código de 4 cifras arriba y pulsa Entrar.'; return; }
+      if (!confirm('Cuando guardes, no podrás cambiar tus apuestas. ¿Seguro?')) return;
+      b.disabled = true; m.textContent = 'Guardando…';
+      try {
+        const r = await fetch(SB_URL + '/rest/v1/rpc/apostar', { method: 'POST', headers: { ...cab(), 'Content-Type': 'application/json' }, body: JSON.stringify({ p_mes: MES, p_votante: yo, p_pin: pinV, p_apuestas: borrador }) });
+        if (!r.ok) throw 0;
+        const res = await r.json();
+        if (res === 'ok' || res === 'ya') { borrador = {}; await cargar(); renderApuestas(); return; }
+        m.textContent = { pin: 'Código incorrecto.', plazo: 'El plazo ya ha terminado.', mes: 'Mes no válido.' }[res] || 'No se pudo guardar.';
+      } catch { m.textContent = 'No se pudo guardar. Inténtalo otra vez.'; }
+      b.disabled = false;
+    };
+    box.appendChild(b); box.appendChild(m);
+  }
   const S = statsMes(MES), ahora = el('div', 'box');
   ahora.appendChild(el('h2', '', 'Quién va ganando ahora (provisional)'));
   for (const [k, txt, c] of APUESTAS) {
@@ -281,33 +417,22 @@ async function renderApuestas() {
     const p = el('div', 'pl'); p.appendChild(el('span', '', txt.replace(' (3 puntos)', ''))); p.appendChild(el('span', '', v)); ahora.appendChild(p);
   }
   box.appendChild(ahora);
-
   const tabla = el('div', 'card'), t = el('table', 'bets'), hd = el('tr');
   ['Apostador', ...APUESTAS.map(a => a[1].replace('Quién ', '').replace(' (3 puntos)', '')), 'Puntos'].forEach(x => hd.appendChild(el('th', '', x)));
   t.appendChild(hd);
   const lista = delMes.map(r => { const ac = aciertos(MES, r.apuestas); return { r, ac, pts: suma(ac) }; }).sort((a, b) => b.pts - a.pts);
   for (const { r, ac, pts } of lista) {
     const tr = el('tr'); tr.appendChild(el('td', '', nombre(r.votante)));
-    for (const [k] of APUESTAS) {
-      const v = k === 'liga' ? nombre(r.apuestas.liga.jugador) + ' → ' + (LIGAS[r.apuestas.liga.liga] || '') : nombre(r.apuestas[k]);
-      tr.appendChild(el('td', ac[k] ? 'ok' : '', v));
-    }
+    for (const [k] of APUESTAS) tr.appendChild(el('td', ac[k] ? 'ok' : '', k === 'liga' ? nombre(r.apuestas.liga.jugador) + ' → ' + (LIGAS[r.apuestas.liga.liga] || '') : nombre(r.apuestas[k])));
     tr.appendChild(el('td', '', pts)); t.appendChild(tr);
   }
   if (!lista.length) { const tr = el('tr'), td = el('td', '', 'Todavía nadie ha apostado este mes.'); td.colSpan = 9; tr.appendChild(td); t.appendChild(tr); }
   tabla.appendChild(t); box.appendChild(tabla);
-
-  const tot = {};
-  for (const r of filas) tot[r.votante] = (tot[r.votante] || 0) + suma(aciertos(r.mes, r.apuestas));
-  const gen = el('div', 'box'); gen.appendChild(el('h2', '', 'Clasificación general'));
-  Object.entries(tot).sort((a, b) => b[1] - a[1]).forEach(([id, p], i) => { const d = el('div', 'pl'); d.appendChild(el('span', '', (i + 1) + '. ' + nombre(id))); d.appendChild(el('span', '', p + ' pts')); gen.appendChild(d); });
-  if (!Object.keys(tot).length) gen.appendChild(el('p', 'muted', 'Aún no hay puntos.'));
-  box.appendChild(gen);
 }
 const dlg = document.getElementById('perfil');
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 fetch('data.json', { cache: 'no-store' }).then(r => r.json()).then(d => {
-  data = d;
+  data = d; prepara();
   document.getElementById('estado').textContent = 'Ranking privado · EUW · último cambio: ' + new Date(d.updatedAt).toLocaleString('es-ES');
   render();
 }).catch(() => { document.getElementById('estado').textContent = 'Aún no hay datos. Ejecuta la acción "Actualizar ranking" en GitHub.'; });
