@@ -274,29 +274,38 @@ let sub = 'apostar', yo = sessionStorage.getItem('yo') || '', pinV = sessionStor
 let sel = { jugador: '', tipo: 'win', dir: 'mas', linea: 3, ficha: 10 };
 const PTS = 100, PTS_LIGA = 300, PTS_LIGA_PARCIAL = 100, ALTOS = ['MASTER', 'GRANDMASTER', 'CHALLENGER'];
 const INICIAL = 1000, BONUS_VICTORIA = 100, f1 = x => Number(x).toLocaleString('es-ES', { maximumFractionDigits: 2 });
-const TIPOS = [['win', 'Gana'], ['lose', 'Pierde'], ['k', 'Asesinatos'], ['a', 'Asistencias'], ['d', 'Muertes']];
+const TIPOS = [['win', 'Gana'], ['lose', 'Pierde'], ['k', 'Asesinatos'], ['a', 'Asistencias'], ['d', 'Muertes'], ['fb', 'Primera sangre'], ['fd', 'Muere el primero']];
 const STAT = ['k', 'a', 'd'];
 function prepara() { ELEG = Object.values(data.matches).filter(m => !m.r && data.colas.includes(m.q)).sort((a, b) => a.t - b.t); }
 function tester(b) {
+  if (b.tipo === 'fb') return v => v[2] === 1;
+  if (b.tipo === 'fd') return v => v[1] === 1;
   if (b.tipo === 'win') return v => v[0] === 1;
   if (b.tipo === 'lose') return v => v[0] === 0;
   const i = { k: 1, d: 2, a: 3 }[b.tipo], x = Number(b.linea);
   return b.dir === 'mas' ? v => v[i] > x : v => v[i] < x;
 }
 function cuota(b) {
-  const t0 = Date.parse(b.creada), f = tester(b), E = ELEG.filter(m => m.t < t0);
+  const esF = b.tipo === 'fb' || b.tipo === 'fd', src = esF ? 'f' : 'p', pr = esF ? .1 : .5;
+  const t0 = Date.parse(b.creada), f = tester(b), E = ELEG.filter(m => m.t < t0 && m[src]);
   let c = 0, n = 0;
-  for (const m of E.slice(-300)) for (const id in m.p) { n++; if (f(m.p[id])) c++; }
-  const pg = (c + 1) / (n + 2);
+  for (const m of E.slice(-300)) for (const id in m[src]) { n++; if (f(m[src][id])) c++; }
+  const pg = (c + 2 * pr) / (n + 2);
   let c2 = 0, n2 = 0;
-  for (const m of E.filter(m => b.jugador in m.p).slice(-30)) { n2++; if (f(m.p[b.jugador])) c2++; }
+  for (const m of E.filter(m => b.jugador in m[src]).slice(-30)) { n2++; if (f(m[src][b.jugador])) c2++; }
   const p = Math.min(.95, Math.max(.0005, (c2 + 4 * pg) / (n2 + 4)));
   return Math.max(1.05, Math.round(0.9 / p * 20) / 20);
 }
 function resolver(b) {
-  const t0 = Date.parse(b.creada), c = cuota(b);
+  const t0 = Date.parse(b.creada), c = cuota(b), viejo = Date.now() - t0 > 7 * 864e5;
   const m = ELEG.find(m => b.jugador in m.p && (m.s || m.t) > t0);
-  if (!m) return { c, est: Date.now() - t0 > 7 * 864e5 ? 'anulada' : 'abierta' };
+  if (!m) return { c, est: viejo ? 'anulada' : 'abierta' };
+  if (b.tipo === 'fb' || b.tipo === 'fd') {
+    if (!m.f) return { c, est: viejo ? 'anulada' : 'abierta' };
+    const x = m.f[b.jugador];
+    if (!x) return { c, est: 'anulada' };
+    return { c, est: tester(b)(x) ? 'ganada' : 'perdida' };
+  }
   return { c, est: tester(b)(m.p[b.jugador]) ? 'ganada' : 'perdida' };
 }
 function cuenta(votante, mes) {
@@ -314,6 +323,8 @@ function desc(b) {
   const n = nombre(b.jugador);
   if (b.tipo === 'win') return n + ' gana';
   if (b.tipo === 'lose') return n + ' pierde';
+  if (b.tipo === 'fb') return n + ' hace la primera sangre';
+  if (b.tipo === 'fd') return n + ' muere el primero';
   return n + ': ' + (b.dir === 'mas' ? 'más de ' : 'menos de ') + Number(b.linea) + ' ' + { k: 'asesinatos', a: 'asistencias', d: 'muertes' }[b.tipo];
 }
 function lineaApuesta(r) {
@@ -360,6 +371,8 @@ function tabApostar(box) {
   f.appendChild(chips(data.jugadores.map(j => [j.id, nombre(j.id), live.has(j.id) ? 'en partida' : '']), sel.jugador, k => { sel.jugador = k; renderApuestas(); }));
   f.appendChild(el('h2', '', '2. ¿Qué apuestas sobre su siguiente partida?'));
   f.appendChild(chips(TIPOS, sel.tipo, k => { sel.tipo = k; renderApuestas(); }));
+  if (sel.tipo === 'fb') f.appendChild(el('p', 'muted', 'Primera sangre: que consiga el primer asesinato de toda la partida.'));
+  if (sel.tipo === 'fd') f.appendChild(el('p', 'muted', 'Muere el primero: que sea el primer jugador en morir de toda la partida.'));
   const prev = el('p', 'muted'), btn = el('button', 'go', 'Apostar'), msg = el('p', 'muted');
   const act = () => {
     const d = cuenta(yo, MES).disp;
