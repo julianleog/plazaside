@@ -72,6 +72,10 @@ dialog::backdrop{background:rgba(5,8,15,.72)}
 .prog{height:8px;border-radius:4px;background:#26304F;overflow:hidden}.prog i{display:block;height:100%;background:#3DD6A3}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
 .saldo{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center}.saldo b{font-size:26px;color:#E8B64C}
+.side{display:flex;flex-direction:column;gap:16px}
+.curi{padding:10px 0;border-top:1px solid #222B45;font-size:15px;font-weight:600}
+.curi b{display:block;font-size:13px;color:#9AA4B8;font-weight:500;margin-bottom:2px}
+.curi small{display:block;color:#9AA4B8;font-size:12px;font-weight:400;margin-top:2px}
 .det{border-top:1px solid #222B45;padding:10px 0}.det summary{cursor:pointer;font-weight:600;min-height:32px}
 .est-ganada{color:#3DD6A3}.est-perdida{color:#F0869A}.est-abierta{color:#E8B64C}.est-anulada{color:#9AA4B8}
 .box h2:not(:first-child){margin-top:8px}
@@ -101,7 +105,10 @@ dialog::backdrop{background:rgba(5,8,15,.72)}
   <div class="seg" id="sub"></div>
   <div class="main" id="vRanking">
     <div class="card" id="tabla"></div>
-    <div class="box"><h2>Jugando ahora</h2><div id="live"></div><p class="muted" id="frescura" style="margin:12px 0 0"></p></div>
+    <div class="side">
+      <div class="box"><h2>Jugando ahora</h2><div id="live"></div><p class="muted" id="frescura" style="margin:12px 0 0"></p></div>
+      <div class="box"><h2>Curiosidades</h2><div id="curi"></div></div>
+    </div>
   </div>
   <div class="sec" id="vApuestas" style="display:none"></div>
   <p class="legal">PlazaSide LOL no está respaldado por Riot Games y no refleja las opiniones de Riot Games ni de nadie involucrado oficialmente en la producción o gestión de las propiedades de Riot Games. Riot Games y todas las propiedades asociadas son marcas comerciales o marcas registradas de Riot Games, Inc.</p>
@@ -209,6 +216,27 @@ function renderRanking() {
   const l = document.getElementById('live'); l.textContent = '';
   if (!live.size) l.appendChild(el('div', 'muted', 'Nadie en partida ahora mismo.'));
   for (const id of live) l.appendChild(el('div', 'pl', nombre(id)));
+  renderCuri();
+}
+const fmtT = s => { const r = Math.round(s); return Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0'); };
+function curi() {
+  const from = desdeMs(), S = {}; let an = 0, tot = 0;
+  for (const m of ELEG) {
+    if (m.t < from) continue; tot++; if (!m.f) continue; an++;
+    for (const id in m.f) { const x = m.f[id], s = S[id] || (S[id] = { g: 0, sb: 0, pm: 0, tk: 0, sum: 0 }); s.g++; if (x[2]) s.sb++; if (x[1]) s.pm++; if (x[0] != null) { s.tk++; s.sum += x[0]; } }
+  }
+  return { S, an, tot };
+}
+function renderCuri() {
+  const c = document.getElementById('curi'); c.textContent = '';
+  const { S, an, tot } = curi(), MIN = 3, ids = Object.keys(S);
+  const mejor = (filtro, valor, texto) => { const L = ids.filter(filtro).sort((a, b) => valor(S[b]) - valor(S[a]) || S[b].g - S[a].g); return L.length ? [L[0], texto(S[L[0]])] : null; };
+  [['Suele hacer la primera sangre', mejor(i => S[i].g >= MIN && S[i].sb > 0, s => s.sb / s.g, s => s.sb + ' de ' + s.g + ' partidas')],
+   ['Suele morir el primero', mejor(i => S[i].g >= MIN && S[i].pm > 0, s => s.pm / s.g, s => s.pm + ' de ' + s.g + ' partidas')],
+   ['Es quien más tarda en su primer asesinato', mejor(i => S[i].tk >= MIN, s => s.sum / s.tk, s => 'media de ' + fmtT(s.sum / s.tk))]].forEach(([t, r]) => {
+    const d = el('div', 'curi'); d.appendChild(el('b', '', t)); d.appendChild(document.createTextNode(r ? nombre(r[0]) : 'Sin datos aún')); if (r) d.appendChild(el('small', '', r[1])); c.appendChild(d);
+  });
+  c.appendChild(el('p', 'muted', an < tot ? 'Analizadas ' + an + ' de ' + tot + ' partidas (se van completando solas).' : 'Basado en ' + an + ' partidas.'));
 }
 function abrirPerfil(id) { perfilId = id; renderPerfil(); const d = document.getElementById('perfil'); if (!d.open) d.showModal(); }
 function renderPerfil() {
@@ -229,6 +257,9 @@ function renderPerfil() {
   g2.appendChild(tile('Partidas', s.g)); g2.appendChild(tile('Victorias', s.w, '#3DD6A3')); g2.appendChild(tile('Derrotas', s.l, '#F0869A'));
   g2.appendChild(tile('% victorias', s.g ? Math.round(100 * s.w / s.g) + '%' : '–')); g2.appendChild(tile('KDA', ((s.k + s.a) / Math.max(s.d, 1)).toFixed(2)));
   w.appendChild(g2);
+  const cr = curi().S[perfilId], g3 = el('div', 'tiles s');
+  g3.appendChild(tile('Primera sangre', cr ? cr.sb + '/' + cr.g : '–')); g3.appendChild(tile('Muere primero', cr ? cr.pm + '/' + cr.g : '–')); g3.appendChild(tile('1ª kill (media)', cr && cr.tk ? fmtT(cr.sum / cr.tk) : '–'));
+  w.appendChild(g3);
   const ult = ELEG.filter(m => perfilId in m.p).slice(-5).reverse().map(m => m.p[perfilId][0]);
   if (ult.length) {
     let racha = 0; for (const v of ult) { if (v === ult[0]) racha++; else break; }

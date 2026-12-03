@@ -69,6 +69,23 @@ for (const [id, puuid] of Object.entries(puuids)) {
   }
 }
 
+let tl = 0;
+for (const [mid, m] of Object.entries(matches)) {
+  if (m.f || tl >= 60 || !Object.keys(m.p || {}).length) continue;
+  const t = await api(cfg.routing, `/lol/match/v5/matches/${mid}/timeline`);
+  tl++;
+  m.f = {};
+  if (t) {
+    const pid = {};
+    for (const x of t.info.participants) if (byPuuid[x.puuid]) pid[x.participantId] = byPuuid[x.puuid];
+    const kills = t.info.frames.flatMap(fr => fr.events || []).filter(e => e.type === 'CHAMPION_KILL');
+    const first = kills[0], pk = {};
+    for (const e of kills) if (e.killerId && !(e.killerId in pk)) pk[e.killerId] = Math.round(e.timestamp / 1000);
+    for (const [n, id] of Object.entries(pid)) m.f[id] = [pk[n] ?? null, first && first.victimId == n ? 1 : 0, first && first.killerId == n ? 1 : 0];
+  }
+  if (tl % 30 === 0) save(old.live || [], notFound);
+}
+
 const mes = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' }).slice(0, 7);
 for (const [id, puuid] of Object.entries(puuids)) {
   try {
