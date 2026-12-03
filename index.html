@@ -219,24 +219,32 @@ function renderRanking() {
   renderCuri();
 }
 const fmtT = s => { const r = Math.round(s); return Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0'); };
+const fmtN = x => Number(x).toLocaleString('es-ES', { maximumFractionDigits: 1 });
 function curi() {
-  const from = desdeMs(), S = {}; let an = 0, tot = 0;
+  const from = desdeMs(), S = {}, X = {}; let an = 0, ax = 0, tot = 0;
   for (const m of ELEG) {
-    if (m.t < from) continue; tot++; if (!m.f) continue; an++;
-    for (const id in m.f) { const x = m.f[id], s = S[id] || (S[id] = { g: 0, sb: 0, pm: 0, tk: 0, sum: 0 }); s.g++; if (x[2]) s.sb++; if (x[1]) s.pm++; if (x[0] != null) { s.tk++; s.sum += x[0]; } }
+    if (m.t < from) continue; tot++;
+    if (m.f) { an++; for (const id in m.f) { const x = m.f[id], s = S[id] || (S[id] = { g: 0, sb: 0, pm: 0, tk: 0, sum: 0 }); s.g++; if (x[2]) s.sb++; if (x[1]) s.pm++; if (x[0] != null) { s.tk++; s.sum += x[0]; } } }
+    if (m.x) { ax++; for (const id in m.x) { const v = m.x[id], s = X[id] || (X[id] = { g: 0, w: 0, cw: 0, dmg: 0, tur: 0, inh: 0, cs: 0, ch: new Set() }); s.g++; s.w += v[0]; s.cw += v[1]; s.dmg += v[2]; s.tur += v[3]; s.inh += v[4]; s.cs += v[5]; if (v[6]) s.ch.add(v[6]); } }
   }
-  return { S, an, tot };
+  return { S, X, an, ax, tot };
 }
 function renderCuri() {
   const c = document.getElementById('curi'); c.textContent = '';
-  const { S, an, tot } = curi(), MIN = 3, ids = Object.keys(S);
+  const { S, X, an, ax, tot } = curi(), MIN = 3, ids = Object.keys(S), ids2 = Object.keys(X);
   const mejor = (filtro, valor, texto) => { const L = ids.filter(filtro).sort((a, b) => valor(S[b]) - valor(S[a]) || S[b].g - S[a].g); return L.length ? [L[0], texto(S[L[0]])] : null; };
+  const mejorX = (valor, texto) => { const L = ids2.filter(i => X[i].g >= MIN).sort((a, b) => valor(X[b]) - valor(X[a])); return L.length ? [L[0], texto(X[L[0]])] : null; };
   [['Suele hacer la primera sangre', mejor(i => S[i].g >= MIN && S[i].sb > 0, s => s.sb / s.g, s => s.sb + ' de ' + s.g + ' partidas')],
    ['Suele morir el primero', mejor(i => S[i].g >= MIN && S[i].pm > 0, s => s.pm / s.g, s => s.pm + ' de ' + s.g + ' partidas')],
-   ['Es quien más tarda en su primer asesinato', mejor(i => S[i].tk >= MIN, s => s.sum / s.tk, s => 'media de ' + fmtT(s.sum / s.tk))]].forEach(([t, r]) => {
+   ['Es quien más tarda en su primer asesinato', mejor(i => S[i].tk >= MIN, s => s.sum / s.tk, s => 'media de ' + fmtT(s.sum / s.tk))],
+   ['Más guardianes de visión por partida', mejorX(s => s.cw / s.g, s => fmtN(s.cw / s.g) + ' por partida')],
+   ['Más daño por partida', mejorX(s => s.dmg / s.g, s => fmtN(s.dmg / s.g) + ' de daño de media')],
+   ['Más torretas e inhibidores por partida', mejorX(s => (s.tur + s.inh) / s.g, s => fmtN(s.tur / s.g) + ' torretas · ' + fmtN(s.inh / s.g) + ' inhibidores por partida')],
+   ['Más minions por partida', mejorX(s => s.cs / s.g, s => fmtN(s.cs / s.g) + ' de media')],
+   ['Más campeones diferentes', mejorX(s => s.ch.size, s => s.ch.size + ' campeones en ' + s.g + ' partidas')]].forEach(([t, r]) => {
     const d = el('div', 'curi'); d.appendChild(el('b', '', t)); d.appendChild(document.createTextNode(r ? nombre(r[0]) : 'Sin datos aún')); if (r) d.appendChild(el('small', '', r[1])); c.appendChild(d);
   });
-  c.appendChild(el('p', 'muted', an < tot ? 'Analizadas ' + an + ' de ' + tot + ' partidas (se van completando solas).' : 'Basado en ' + an + ' partidas.'));
+  c.appendChild(el('p', 'muted', an < tot || ax < tot ? 'Analizadas ' + Math.min(an, ax) + ' de ' + tot + ' partidas (se van completando solas).' : 'Basado en ' + tot + ' partidas.'));
 }
 function abrirPerfil(id) { perfilId = id; renderPerfil(); const d = document.getElementById('perfil'); if (!d.open) d.showModal(); }
 function renderPerfil() {
@@ -257,9 +265,13 @@ function renderPerfil() {
   g2.appendChild(tile('Partidas', s.g)); g2.appendChild(tile('Victorias', s.w, '#3DD6A3')); g2.appendChild(tile('Derrotas', s.l, '#F0869A'));
   g2.appendChild(tile('% victorias', s.g ? Math.round(100 * s.w / s.g) + '%' : '–')); g2.appendChild(tile('KDA', ((s.k + s.a) / Math.max(s.d, 1)).toFixed(2)));
   w.appendChild(g2);
-  const cr = curi().S[perfilId], g3 = el('div', 'tiles s');
+  const cu = curi(), cr = cu.S[perfilId], xs = cu.X[perfilId], g3 = el('div', 'tiles s');
   g3.appendChild(tile('Primera sangre', cr ? cr.sb + '/' + cr.g : '–')); g3.appendChild(tile('Muere primero', cr ? cr.pm + '/' + cr.g : '–')); g3.appendChild(tile('1ª kill (media)', cr && cr.tk ? fmtT(cr.sum / cr.tk) : '–'));
   w.appendChild(g3);
+  const g4 = el('div', 'tiles s');
+  g4.appendChild(tile('Daño por partida', xs ? fmtN(xs.dmg / xs.g) : '–')); g4.appendChild(tile('Minions por partida', xs ? fmtN(xs.cs / xs.g) : '–')); g4.appendChild(tile('Campeones distintos', xs ? xs.ch.size : '–'));
+  g4.appendChild(tile('Guardianes de visión', xs ? fmtN(xs.cw / xs.g) : '–')); g4.appendChild(tile('Torretas + inhib.', xs ? fmtN((xs.tur + xs.inh) / xs.g) : '–'));
+  w.appendChild(g4);
   const ult = ELEG.filter(m => perfilId in m.p).slice(-5).reverse().map(m => m.p[perfilId][0]);
   if (ult.length) {
     let racha = 0; for (const v of ult) { if (v === ult[0]) racha++; else break; }
