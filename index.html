@@ -240,9 +240,9 @@ function renderPerfil() {
   d.appendChild(w);
 }
 let sub = 'apostar', yo = sessionStorage.getItem('yo') || '', pinV = sessionStorage.getItem('pin') || '', vivas = [], resultados = [], ELEG = [], borrador = {};
-let sel = { jugador: '', tipo: 'win', dir: 'mas', linea: 3, ficha: 1 };
-const PTS = 10, PTS_LIGA = 30, PTS_LIGA_PARCIAL = 10, ALTOS = ['MASTER', 'GRANDMASTER', 'CHALLENGER'];
-const INICIAL = 20, f1 = x => String(Math.round(Number(x) * 100) / 100);
+let sel = { jugador: '', tipo: 'win', dir: 'mas', linea: 3, ficha: 10 };
+const PTS = 100, PTS_LIGA = 300, PTS_LIGA_PARCIAL = 100, ALTOS = ['MASTER', 'GRANDMASTER', 'CHALLENGER'];
+const INICIAL = 1000, BONUS_VICTORIA = 100, f1 = x => Number(x).toLocaleString('es-ES', { maximumFractionDigits: 2 });
 const TIPOS = [['win', 'Gana'], ['lose', 'Pierde'], ['k', 'Asesinatos'], ['a', 'Asistencias'], ['d', 'Muertes']];
 const STAT = ['k', 'a', 'd'];
 function prepara() { ELEG = Object.values(data.matches).filter(m => !m.r && data.colas.includes(m.q)).sort((a, b) => a.t - b.t); }
@@ -259,8 +259,8 @@ function cuota(b) {
   const pg = (c + 1) / (n + 2);
   let c2 = 0, n2 = 0;
   for (const m of E.filter(m => b.jugador in m.p).slice(-30)) { n2++; if (f(m.p[b.jugador])) c2++; }
-  const p = Math.min(.95, Math.max(.05, (c2 + 4 * pg) / (n2 + 4)));
-  return Math.min(10, Math.max(1.05, Math.round(0.9 / p * 20) / 20));
+  const p = Math.min(.95, Math.max(.0005, (c2 + 4 * pg) / (n2 + 4)));
+  return Math.max(1.05, Math.round(0.9 / p * 20) / 20);
 }
 function resolver(b) {
   const t0 = Date.parse(b.creada), c = cuota(b);
@@ -269,13 +269,15 @@ function resolver(b) {
   return { c, est: tester(b)(m.p[b.jugador]) ? 'ganada' : 'perdida' };
 }
 function cuenta(votante, mes) {
-  let saldo = INICIAL, juego = 0, g = 0, p = 0;
+  let vic = 0;
+  for (const m of ELEG) { const x = m.p[votante]; if (x && x[0] === 1 && mesKey(new Date(m.t)) === mes) vic++; }
+  let saldo = INICIAL + vic * BONUS_VICTORIA, juego = 0, g = 0, p = 0;
   for (const r of resultados) {
     if (r.b.votante !== votante || mesKey(new Date(r.b.creada)) !== mes) continue;
     const f = Number(r.b.ficha);
     if (r.est === 'ganada') { saldo += f * (r.c - 1); g++; } else if (r.est === 'perdida') { saldo -= f; p++; } else if (r.est === 'abierta') juego += f;
   }
-  return { saldo, juego, disp: saldo - juego, g, p };
+  return { saldo, juego, disp: saldo - juego, g, p, vic };
 }
 function desc(b) {
   const n = nombre(b.jugador);
@@ -315,7 +317,7 @@ async function renderApuestas() {
   s.value = yo; pi.type = 'password'; pi.inputMode = 'numeric'; pi.maxLength = 4; pi.placeholder = 'Tu código'; pi.autocomplete = 'off'; pi.value = pinV;
   go.onclick = () => { yo = s.value; pinV = pi.value; sessionStorage.setItem('yo', yo); sessionStorage.setItem('pin', pinV); renderApuestas(); };
   id.append(s, pi, go);
-  if (yo) { const c = cuenta(yo, MES), x = el('div'); x.appendChild(el('b', '', f1(c.disp) + ' fichas')); x.appendChild(el('div', 'muted', f1(c.juego) + ' en juego · ' + f1(c.saldo) + ' en total este mes')); id.appendChild(x); }
+  if (yo) { const c = cuenta(yo, MES), x = el('div'); x.appendChild(el('b', '', f1(c.disp) + ' fichas')); x.appendChild(el('div', 'muted', f1(c.juego) + ' en juego · ' + f1(c.saldo) + ' en total · ' + c.vic + ' victorias (+' + f1(c.vic * BONUS_VICTORIA) + ')')); id.appendChild(x); }
   box.appendChild(id);
   const sg = el('div', 'seg'); segmento(sg, [['apostar', 'Apostar'], ['mis', 'Mis apuestas'], ['pred', 'Predicciones'], ['clas', 'Clasificación']], sub, k => { sub = k; renderApuestas(); });
   box.appendChild(sg);
@@ -341,11 +343,11 @@ function tabApostar(box) {
     const l = el('label', '', 'Cuántos (X)'), i = el('input'); i.type = 'number'; i.min = 0; i.max = 99; i.step = 1; i.value = sel.linea; i.oninput = () => { sel.linea = Number(i.value); act(); }; l.appendChild(i); f.appendChild(l);
   }
   f.appendChild(el('h2', '', '3. ¿Cuántas fichas?'));
-  const l2 = el('label', '', 'Fichas'), i2 = el('input'); i2.type = 'number'; i2.min = 0.5; i2.step = 0.5; i2.value = sel.ficha; i2.oninput = () => { sel.ficha = Number(i2.value); act(); };
+  const l2 = el('label', '', 'Fichas'), i2 = el('input'); i2.type = 'number'; i2.min = 1; i2.step = 1; i2.value = sel.ficha; i2.oninput = () => { sel.ficha = Number(i2.value); act(); };
   l2.appendChild(i2); f.appendChild(l2);
-  f.appendChild(chips([['1', '1'], ['2', '2'], ['todo', 'Todas']], '', k => { sel.ficha = k === 'todo' ? Math.floor(cuenta(yo, MES).disp * 2) / 2 : Number(k); i2.value = sel.ficha; act(); }));
+  f.appendChild(chips([['10', '10'], ['50', '50'], ['100', '100'], ['todo', 'Todas']], '', k => { sel.ficha = k === 'todo' ? Math.floor(cuenta(yo, MES).disp) : Number(k); i2.value = sel.ficha; act(); }));
   f.appendChild(prev); f.appendChild(btn); f.appendChild(msg);
-  f.appendChild(el('p', 'muted', 'Cuenta para la primera partida que empiece después de apostar. Si el jugador está en partida, espera a que termine para apostar. Si no juega en 7 días, se te devuelven las fichas.'));
+  f.appendChild(el('p', 'muted', 'Cuenta para la primera partida que empiece después de apostar. Si el jugador está en partida, espera a que termine para apostar. Si no juega en 7 días, se te devuelven las fichas. Cada victoria tuya en una partida suma ' + BONUS_VICTORIA + ' fichas.'));
   btn.onclick = async () => {
     if (!/^\d{4}$/.test(pinV)) { msg.textContent = 'Escribe tu código de 4 cifras arriba y pulsa Entrar.'; return; }
     if ((data.live || []).includes(sel.jugador)) { msg.textContent = 'Ese jugador está en partida. Espera a que termine.'; return; }
@@ -376,7 +378,7 @@ function tabMis(box) {
 }
 function tabClas(box) {
   const c = el('div', 'box'); c.appendChild(el('h2', '', 'Fichas de ' + MES));
-  data.jugadores.map(j => ({ id: j.id, ...cuenta(j.id, MES) })).sort((a, b) => b.saldo - a.saldo).forEach((x, i) => { const d = el('div', 'pl'); d.append(el('span', '', (i + 1) + '. ' + nombre(x.id) + ' (' + x.g + ' ganadas, ' + x.p + ' perdidas)'), el('span', '', f1(x.saldo) + ' fichas')); c.appendChild(d); });
+  data.jugadores.map(j => ({ id: j.id, ...cuenta(j.id, MES) })).sort((a, b) => b.saldo - a.saldo).forEach((x, i) => { const d = el('div', 'pl'); d.append(el('span', '', (i + 1) + '. ' + nombre(x.id) + ' (' + x.g + ' apuestas ganadas, ' + x.p + ' perdidas, ' + x.vic + ' victorias)'), el('span', '', f1(x.saldo) + ' fichas')); c.appendChild(d); });
   box.appendChild(c);
   const SM = statsMes(MES), pr = el('div', 'box');
   pr.appendChild(el('h2', '', 'Premios de ' + MES + ' (provisional)'));
