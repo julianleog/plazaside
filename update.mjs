@@ -100,6 +100,7 @@ for (const [mid, m] of Object.entries(matches)) {
   if (tl % 30 === 0) save(old.live || [], notFound);
 }
 
+console.log('Versión v4 · detalles extra:', ex, '· timelines:', tl);
 const mes = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' }).slice(0, 7);
 for (const [id, puuid] of Object.entries(puuids)) {
   try {
