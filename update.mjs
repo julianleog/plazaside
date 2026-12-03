@@ -48,6 +48,11 @@ for (const id of cfg.jugadores) {
   puuids[id] = acc.puuid; byPuuid[acc.puuid] = id;
 }
 
+const extra = inf => {
+  const x = {};
+  for (const q of inf.participants) if (byPuuid[q.puuid]) x[byPuuid[q.puuid]] = [q.wardsPlaced || 0, q.detectorWardsPlaced ?? q.visionWardsBoughtInGame ?? 0, q.totalDamageDealtToChampions || 0, q.turretTakedowns ?? q.turretKills ?? 0, q.inhibitorTakedowns ?? q.inhibitorKills ?? 0, (q.totalMinionsKilled || 0) + (q.neutralMinionsKilled || 0), q.championName || ''];
+  return x;
+};
 let nuevos = 0;
 for (const [id, puuid] of Object.entries(puuids)) {
   const ts = Object.values(matches).filter(m => m.p && id in m.p).map(m => m.t);
@@ -64,14 +69,23 @@ for (const [id, puuid] of Object.entries(puuids)) {
     if (!m) continue;
     const inf = m.info, p = {};
     for (const x of inf.participants) if (byPuuid[x.puuid]) p[byPuuid[x.puuid]] = [x.win ? 1 : 0, x.kills, x.deaths, x.assists];
-    matches[mid] = { s: inf.gameStartTimestamp, t: inf.gameEndTimestamp || inf.gameStartTimestamp + inf.gameDuration * 1000, q: inf.queueId, r: inf.gameDuration < 300 ? 1 : 0, p };
+    matches[mid] = { s: inf.gameStartTimestamp, t: inf.gameEndTimestamp || inf.gameStartTimestamp + inf.gameDuration * 1000, q: inf.queueId, r: inf.gameDuration < 300 ? 1 : 0, p, x: extra(inf) };
     if (++nuevos % 50 === 0) save(old.live || [], notFound);
   }
 }
 
+let ex = 0;
+for (const [mid, m] of Object.entries(matches)) {
+  if (m.x || ex >= 50 || !Object.keys(m.p || {}).length) continue;
+  const d = await api(cfg.routing, `/lol/match/v5/matches/${mid}`);
+  ex++;
+  m.x = d ? extra(d.info) : {};
+  if (ex % 25 === 0) save(old.live || [], notFound);
+}
+
 let tl = 0;
 for (const [mid, m] of Object.entries(matches)) {
-  if (m.f || tl >= 60 || !Object.keys(m.p || {}).length) continue;
+  if (m.f || tl >= 50 || !Object.keys(m.p || {}).length) continue;
   const t = await api(cfg.routing, `/lol/match/v5/matches/${mid}/timeline`);
   tl++;
   m.f = {};
