@@ -8,6 +8,7 @@ const matches = old.v === 2 ? old.matches || {} : {};
 const ranks = old.v === 2 ? old.ranks || {} : {};
 const base = old.v === 2 ? old.base || {} : {};
 const rangos = old.v === 2 ? old.rangos || {} : {};
+const baseDiv = old.v === 2 ? old.baseDiv || {} : {};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let last = 0;
 
@@ -31,7 +32,7 @@ function save(live, notFound) {
   const out = {
     v: 2, desde: cfg.desde, colas: cfg.colas,
     jugadores: cfg.jugadores.map(id => (notFound.has(id) ? { id, noEncontrado: true } : { id })),
-    live, ranks, rangos, base, matches,
+    live, ranks, rangos, base, baseDiv, matches,
   };
   const { updatedAt, checkedAt, ...prev } = old;
   const igual = JSON.stringify(prev) === JSON.stringify(out), ahora = new Date().toISOString();
@@ -76,6 +77,7 @@ for (const [id, puuid] of Object.entries(puuids)) {
     const s = e.find(x => x.queueType === 'RANKED_SOLO_5x5');
     ranks[id] = s ? s.tier : 'UNRANKED';
     rangos[id] = s ? [s.tier, s.rank, s.leaguePoints] : null;
+    (baseDiv[mes] ||= {})[id] ??= s ? (['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(s.tier) ? s.tier : s.tier + ' ' + s.rank) : 'UNRANKED';
     (base[mes] ||= {})[id] ??= ranks[id];
   } catch { console.log('Sin liga de', id); }
 }

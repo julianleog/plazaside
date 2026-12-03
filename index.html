@@ -113,7 +113,7 @@ const cab = () => { const h = { apikey: SB_KEY }; if (SB_KEY.startsWith('eyJ')) 
 const PERIODOS = { hoy: 'Hoy', semana: 'Semana', mes: 'Mes', todo: 'Todo' };
 const LIGAS = { IRON: 'Hierro', BRONZE: 'Bronce', SILVER: 'Plata', GOLD: 'Oro', PLATINUM: 'Platino', EMERALD: 'Esmeralda', DIAMOND: 'Diamante', MASTER: 'Maestro', GRANDMASTER: 'Gran Maestro', CHALLENGER: 'Aspirante' };
 const TCOL = { IRON: '#9AA0A6', BRONZE: '#C98A52', SILVER: '#B4BECC', GOLD: '#E8B64C', PLATINUM: '#4FD1C5', EMERALD: '#3DD68C', DIAMOND: '#7DB1FF', MASTER: '#C98BFF', GRANDMASTER: '#F0869A', CHALLENGER: '#FFD36E' };
-const APUESTAS = [['ganadas', 'Quién ganará más partidas', 'w'], ['perdidas', 'Quién perderá más partidas', 'l'], ['muertes', 'Quién morirá más veces', 'd'], ['kills', 'Quién asesinará a más gente', 'k'], ['liga', 'Quién subirá o bajará de liga (3 puntos)', null], ['jugadas', 'Quién jugará más partidas', 'g'], ['asistencias', 'Quién tendrá más asistencias', 'a']];
+const APUESTAS = [['ganadas', 'Quién ganará más partidas', 'w'], ['perdidas', 'Quién perderá más partidas', 'l'], ['muertes', 'Quién morirá más veces', 'd'], ['kills', 'Quién asesinará a más gente', 'k'], ['liga', 'Quién subirá o bajará de liga', null], ['jugadas', 'Quién jugará más partidas', 'g'], ['asistencias', 'Quién tendrá más asistencias', 'a']];
 const SVG = d => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
 const ICONOS = { ranking: SVG('<path d="M6 20V11M12 20V4M18 20v-6"/>'), apuestas: SVG('<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>') };
 let data = null, periodo = 'mes', vista = 'ranking', filas = null, perfilId = null;
@@ -142,11 +142,18 @@ function statsEntre(a, b) {
 function statsMes(mes) { const [y, n] = mes.split('-').map(Number); return statsEntre(new Date(y, n - 1, 1).getTime(), new Date(y, n, 1).getTime()); }
 function lideres(S, c) { let mx = 0, L = []; for (const id in S) { const v = S[id][c]; if (v > mx) { mx = v; L = [id]; } else if (v === mx && v > 0) L.push(id); } return { L, mx }; }
 function ligaMes(mes, id) { return [data.base?.[mes]?.[id], data.base?.[sigMes(mes)]?.[id] ?? data.ranks?.[id]]; }
+const keyRango = (t, d) => !t ? null : t === 'UNRANKED' ? 'UNRANKED' : (ALTOS.includes(t) || !d) ? t : t + ' ' + d;
+const fmtRango = k => { if (!k || k === 'UNRANKED') return 'Sin liga'; const [t, d] = k.split(' '); return (LIGAS[t] || t) + (d ? ' ' + d : ''); };
+const ligaCompleta = l => !!(l && l.jugador && l.liga && (ALTOS.includes(l.liga) || l.div));
+function divMes(mes, id) { const r = data.rangos?.[id]; return [data.baseDiv?.[mes]?.[id], data.baseDiv?.[sigMes(mes)]?.[id] ?? (r ? keyRango(r[0], r[1]) : (data.ranks?.[id] || null))]; }
 function aciertos(mes, ap) {
   const S = statsMes(mes), r = {};
-  for (const [k, , c] of APUESTAS) if (c) r[k] = ap[k] && lideres(S, c).L.includes(ap[k]) ? 1 : 0;
-  const l = ap.liga;
-  if (l && l.jugador) { const [i, f] = ligaMes(mes, l.jugador); r.liga = i && f && i !== f ? (f === l.liga ? 3 : 1) : 0; } else r.liga = 0;
+  for (const [k, , c] of APUESTAS) if (c) r[k] = ap[k] && lideres(S, c).L.includes(ap[k]) ? PTS : 0;
+  const l = ap.liga; r.liga = 0;
+  if (l && l.jugador) {
+    const [it, ft] = ligaMes(mes, l.jugador), [i0, f0] = divMes(mes, l.jugador), pred = l.liga + (l.div ? ' ' + l.div : '');
+    if (i0 && f0 && f0 === pred && i0 !== f0) r.liga = PTS_LIGA; else if (it && ft && it !== ft) r.liga = PTS_LIGA_PARCIAL;
+  }
   return r;
 }
 const suma = r => Object.values(r).reduce((a, b) => a + b, 0);
@@ -234,7 +241,8 @@ function renderPerfil() {
 }
 let sub = 'apostar', yo = sessionStorage.getItem('yo') || '', pinV = sessionStorage.getItem('pin') || '', vivas = [], resultados = [], ELEG = [], borrador = {};
 let sel = { jugador: '', tipo: 'win', dir: 'mas', linea: 3, ficha: 1 };
-const INICIAL = 5, f1 = x => String(Math.round(Number(x) * 100) / 100);
+const PTS = 10, PTS_LIGA = 30, PTS_LIGA_PARCIAL = 10, ALTOS = ['MASTER', 'GRANDMASTER', 'CHALLENGER'];
+const INICIAL = 20, f1 = x => String(Math.round(Number(x) * 100) / 100);
 const TIPOS = [['win', 'Gana'], ['lose', 'Pierde'], ['k', 'Asesinatos'], ['a', 'Asistencias'], ['d', 'Muertes']];
 const STAT = ['k', 'a', 'd'];
 function prepara() { ELEG = Object.values(data.matches).filter(m => !m.r && data.colas.includes(m.q)).sort((a, b) => a.t - b.t); }
@@ -389,7 +397,7 @@ function tabClas(box) {
 function tabPred(box) {
   const abierto = new Date().getDate() <= LIMITE_DIA, delMes = filas.filter(f => f.mes === MES), mia = yo ? delMes.find(x => x.votante === yo) : null;
   const A = mia ? mia.apuestas : borrador, bloq = !!mia || !abierto || !yo;
-  const hechas = APUESTAS.filter(([k]) => k === 'liga' ? A.liga && A.liga.jugador && A.liga.liga : A[k]).length;
+  const hechas = APUESTAS.filter(([k]) => k === 'liga' ? ligaCompleta(A.liga) : A[k]).length;
   const cab0 = el('div', 'box');
   cab0.appendChild(el('h2', '', 'Predicciones de ' + MES));
   cab0.appendChild(el('p', 'muted', !yo ? 'Elige quién eres arriba y pulsa Entrar.' : mia ? 'Ya has apostado este mes. No se pueden cambiar.' : !abierto ? 'El plazo ya ha terminado.' : 'Rellena las 7 y guarda. Solo se puede una vez. Plazo: hasta el día ' + LIMITE_DIA + '.'));
@@ -397,13 +405,14 @@ function tabPred(box) {
   box.appendChild(cab0);
   const cols = el('div', 'cols'), jug = data.jugadores.map(j => [j.id, nombre(j.id)]);
   for (const [k, txt] of APUESTAS) {
-    const liga3 = k === 'liga', ok = liga3 ? A.liga && A.liga.jugador && A.liga.liga : A[k], c = el('div', 'pcard' + (ok ? ' ok' : '')), t = el('div', 'pt');
-    t.appendChild(el('h3', '', txt.replace(' (3 puntos)', ''))); t.appendChild(el('span', 'badge', liga3 ? '+3 puntos' : '+1 punto')); c.appendChild(t);
+    const liga3 = k === 'liga', ok = liga3 ? ligaCompleta(A.liga) : A[k], c = el('div', 'pcard' + (ok ? ' ok' : '')), t = el('div', 'pt');
+    t.appendChild(el('h3', '', txt.replace(' (3 puntos)', ''))); t.appendChild(el('span', 'badge', liga3 ? '+' + PTS_LIGA + ' puntos' : '+' + PTS + ' puntos')); c.appendChild(t);
     if (liga3) {
       c.appendChild(chips(jug, A.liga && A.liga.jugador, v => { borrador.liga = { ...(borrador.liga || {}), jugador: v }; renderApuestas(); }, bloq));
       c.appendChild(el('p', 'muted', '¿A qué liga llegará?'));
-      c.appendChild(chips(Object.entries(LIGAS), A.liga && A.liga.liga, v => { borrador.liga = { ...(borrador.liga || {}), liga: v }; renderApuestas(); }, bloq));
-      c.appendChild(el('p', 'muted', 'Si acierta que cambia de liga pero no cuál, ganas 1 punto.'));
+      c.appendChild(chips(Object.entries(LIGAS), A.liga && A.liga.liga, v => { borrador.liga = { ...(borrador.liga || {}), liga: v, div: ALTOS.includes(v) ? '' : (borrador.liga || {}).div || '' }; renderApuestas(); }, bloq));
+      if (A.liga && A.liga.liga && !ALTOS.includes(A.liga.liga)) { c.appendChild(el('p', 'muted', '¿Y la división?')); c.appendChild(chips([['IV', 'IV'], ['III', 'III'], ['II', 'II'], ['I', 'I']], A.liga.div, v => { borrador.liga = { ...(borrador.liga || {}), div: v }; renderApuestas(); }, bloq)); }
+      c.appendChild(el('p', 'muted', 'Rango exacto: ' + PTS_LIGA + ' puntos. Si solo cambia de liga pero no aciertas el rango: ' + PTS_LIGA_PARCIAL + '.'));
     } else c.appendChild(chips(jug, A[k], v => { borrador[k] = v; renderApuestas(); }, bloq));
     cols.appendChild(c);
   }
@@ -430,7 +439,7 @@ function tabPred(box) {
   for (const [k, txt, c] of APUESTAS) {
     let v;
     if (c) { const { L, mx } = lideres(S, c); v = L.length ? L.map(nombre).join(', ') + ' (' + mx + ')' : 'Sin datos aún'; }
-    else { const cambios = data.jugadores.map(j => [j.id, ...ligaMes(MES, j.id)]).filter(([, i, fi]) => i && fi && i !== fi); v = cambios.length ? cambios.map(([id, i, fi]) => nombre(id) + ' ' + (LIGAS[i] || 'Sin liga') + ' → ' + (LIGAS[fi] || 'Sin liga')).join(', ') : 'Nadie ha cambiado de liga'; }
+    else { const cambios = data.jugadores.map(j => [j.id, ...divMes(MES, j.id)]).filter(([, i, fi]) => i && fi && i !== fi); v = cambios.length ? cambios.map(([id, i, fi]) => nombre(id) + ' ' + fmtRango(i) + ' → ' + fmtRango(fi)).join(', ') : 'Nadie ha cambiado de rango'; }
     const p = el('div', 'pl'); p.appendChild(el('span', '', txt.replace(' (3 puntos)', ''))); p.appendChild(el('span', '', v)); ahora.appendChild(p);
   }
   box.appendChild(ahora);
@@ -439,7 +448,7 @@ function tabPred(box) {
   if (!lista.length) todas.appendChild(el('p', 'muted', 'Todavía nadie ha apostado este mes.'));
   for (const { r, ac, pts } of lista) {
     const d = el('details', 'det'); d.appendChild(el('summary', '', nombre(r.votante) + ' · ' + pts + ' pts'));
-    for (const [k, txt] of APUESTAS) { const p = el('div', 'pl'); p.appendChild(el('span', '', txt.replace('Quién ', '').replace(' (3 puntos)', ''))); p.appendChild(el('span', ac[k] ? 'est-ganada' : '', k === 'liga' ? nombre(r.apuestas.liga.jugador) + ' → ' + (LIGAS[r.apuestas.liga.liga] || '') : nombre(r.apuestas[k]))); d.appendChild(p); }
+    for (const [k, txt] of APUESTAS) { const p = el('div', 'pl'); p.appendChild(el('span', '', txt.replace('Quién ', '').replace(' (3 puntos)', ''))); p.appendChild(el('span', ac[k] ? 'est-ganada' : '', k === 'liga' ? nombre(r.apuestas.liga.jugador) + ' → ' + (LIGAS[r.apuestas.liga.liga] || '') + (r.apuestas.liga.div ? ' ' + r.apuestas.liga.div : '') : nombre(r.apuestas[k]))); d.appendChild(p); }
     todas.appendChild(d);
   }
   box.appendChild(todas);
