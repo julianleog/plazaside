@@ -10,6 +10,7 @@ const base = old.v === 2 ? old.base || {} : {};
 const rangos = old.v === 2 ? old.rangos || {} : {};
 const baseDiv = old.v === 2 ? old.baseDiv || {} : {};
 let anuncio = old.v === 2 ? old.anuncio ?? -1 : -1;
+let avisos = old.v === 2 ? old.avisos || { ini: -1, rec: -1 } : { ini: -1, rec: -1 };
 const REN = { 'TEFARMEOAURA#619': 'GITANOPSOEVITAL#619' };
 const ren = o => { if (o) for (const [a, b] of Object.entries(REN)) if (a in o) { o[b] = o[a]; delete o[a]; } };
 for (const m of Object.values(matches)) { ren(m.p); ren(m.x); ren(m.f); }
@@ -81,7 +82,7 @@ function save(live, notFound) {
   const out = {
     v: 2, desde: cfg.desde, colas: cfg.colas,
     jugadores: cfg.jugadores.map(id => (notFound.has(id) ? { id, noEncontrado: true } : { id })),
-    live, ranks, rangos, base, baseDiv, anuncio, matches,
+    live, ranks, rangos, base, baseDiv, anuncio, avisos, matches,
   };
   const { updatedAt, checkedAt, ...prev } = old;
   const igual = JSON.stringify(prev) === JSON.stringify(out), ahora = new Date().toISOString();
@@ -103,6 +104,7 @@ const extra = inf => {
   return x;
 };
 let nuevos = 0;
+const nuevas = [];
 for (const [id, puuid] of Object.entries(puuids)) {
   const ts = Object.values(matches).filter(m => m.p && id in m.p).map(m => m.t);
   const start = ts.length ? Math.max(desde, Math.floor(Math.max(...ts) / 1000) - 7200) : desde;
@@ -119,6 +121,7 @@ for (const [id, puuid] of Object.entries(puuids)) {
     const inf = m.info, p = {};
     for (const x of inf.participants) if (byPuuid[x.puuid]) p[byPuuid[x.puuid]] = [x.win ? 1 : 0, x.kills, x.deaths, x.assists];
     matches[mid] = { s: inf.gameStartTimestamp, t: inf.gameEndTimestamp || inf.gameStartTimestamp + inf.gameDuration * 1000, q: inf.queueId, r: inf.gameDuration < 300 ? 1 : 0, p, x: extra(inf), xv: 2 };
+    nuevas.push(mid);
     if (++nuevos % 50 === 0) save(old.live || [], notFound);
   }
 }
@@ -157,7 +160,8 @@ for (const [mid, m] of Object.entries(matches)) {
   if (tl % 30 === 0) save(old.live || [], notFound);
 }
 
-console.log('Versión v7 · detalles extra:', ex, '· timelines:', tl);
+console.log('Versión v8 · detalles extra:', ex, '· timelines:', tl);
+const rangosAntes = JSON.parse(JSON.stringify(rangos));
 const mes = 'C' + Math.floor((Date.now() - Date.parse('2026-12-06T00:00:00+01:00')) / 604800000);
 for (const [id, puuid] of Object.entries(puuids)) {
   try {
@@ -185,13 +189,52 @@ for (const [id, puuid] of Object.entries(puuids)) {
 
 if (process.env.DISCORD_WEBHOOK) {
   try {
-    if (process.env.PROBAR_DISCORD === 'true') { await discord({ content: 'Prueba: los avisos de PlazaSide LOL a Discord funcionan.' }); console.log('Discord: prueba enviada'); }
-    const kc = Math.floor((Date.now() - ANCLA) / CICLO);
-    if (kc >= 1 && anuncio < kc) {
-      const r = resumen(kc - 1);
-      if (r) await discord(r);
-      anuncio = kc; console.log('Discord: resumen de la semana', kc - 1, r ? 'enviado' : 'sin datos suficientes');
+    const D = { inicioPartida: true, resultados: true, rangos: true, semana: true, ...(cfg.discord || {}) };
+    const emb = [];
+    let nAnuncio = anuncio, nIni = avisos.ini, nRec = avisos.rec;
+    const kc = Math.floor((Date.now() - ANCLA) / CICLO), t0 = ANCLA + kc * CICLO, dt = Date.now() - t0, url = cfg.url || '';
+    if (process.env.PROBAR_DISCORD === 'true') emb.push({ title: 'Prueba', description: 'Los avisos de PlazaSide LOL a Discord funcionan.', color: 0xE8B64C });
+    if (D.semana) {
+      if (kc >= 1 && anuncio < kc) { const r = resumen(kc - 1); if (r) emb.push(...r.embeds); nAnuncio = kc; }
+      if (kc >= 0 && avisos.ini < kc) {
+        if (dt < 12 * 36e5) emb.push({ title: 'Empieza una nueva semana', color: 0x7DB1FF, description: 'Ya podéis hacer las 7 predicciones de la semana y apostar con vuestras fichas.\nPlazo de predicciones: hasta el ' + new Date(t0 + 72 * 36e5).toLocaleString('es-ES', { weekday: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }) + '.\n' + url });
+        nIni = kc;
+      }
+      if (kc >= 0 && avisos.rec < kc && dt >= 60 * 36e5) {
+        if (dt < 72 * 36e5) emb.push({ title: 'Últimas 12 horas para las predicciones', color: 0xF0869A, description: 'Quien no haya rellenado sus 7 predicciones se queda sin puntos esta semana.\n' + url });
+        nRec = kc;
+      }
     }
+    if (D.rangos) {
+      const TIERS = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER'], DIV = { IV: 0, III: 1, II: 2, I: 3 };
+      const LIG = { IRON: 'Hierro', BRONZE: 'Bronce', SILVER: 'Plata', GOLD: 'Oro', PLATINUM: 'Platino', EMERALD: 'Esmeralda', DIAMOND: 'Diamante', MASTER: 'Maestro', GRANDMASTER: 'Gran Maestro', CHALLENGER: 'Aspirante' };
+      const val = r => TIERS.indexOf(r[0]) * 4 + (TIERS.indexOf(r[0]) >= 7 ? 0 : DIV[r[1]] ?? 0);
+      const txt = r => LIG[r[0]] + (TIERS.indexOf(r[0]) >= 7 ? '' : ' ' + r[1]);
+      for (const id of Object.keys(rangos)) {
+        const a = rangosAntes[id], b = rangos[id];
+        if (a === undefined || !b) continue;
+        if (a === null) emb.push({ title: nom(id) + ' estrena liga', description: 'Ha terminado sus partidas de clasificación en **' + txt(b) + '**.', color: 0xC98BFF });
+        else if (val(a) !== val(b)) { const sube = val(b) > val(a); emb.push({ title: nom(id) + (sube ? ' sube de rango' : ' baja de rango'), description: txt(a) + '  →  **' + txt(b) + '**', color: sube ? 0x3DD6A3 : 0xF0647A }); }
+      }
+    }
+    if (D.resultados) {
+      const racha = id => { const L = Object.values(matches).filter(m => !m.r && cfg.colas.includes(m.q) && m.p && m.p[id]).sort((x, y) => y.t - x.t); let n = 0; for (const m of L) { if (m.p[id][0] === L[0].p[id][0]) n++; else break; } return [L.length ? L[0].p[id][0] : 0, n]; };
+      for (const mid of nuevas) {
+        const m = matches[mid]; if (!m || m.r || Date.now() - m.t > 4 * 36e5) continue;
+        for (const [id, v] of Object.entries(m.p || {})) {
+          const [w, k, d, a] = v, x = m.x && m.x[id], [rw, rn] = racha(id);
+          const com = d === 0 && k + a >= 5 ? 'Intocable: ni una sola muerte.' : d >= 10 ? 'Ha repartido regalos: ' + d + ' muertes.' : k >= 15 ? 'Carnicería.' : w && k >= 10 && d <= 2 ? 'Partida de carry.' : a >= 20 ? 'Un apoyo ejemplar.' : '';
+          emb.push({ title: nom(id) + (w ? ' ha ganado' : ' ha perdido'), color: w ? 0x3DD6A3 : 0xF0647A, description: (x && x[6] ? x[6] + ' · ' : '') + k + '/' + d + '/' + a + (x ? ' · ' + x[2].toLocaleString('es-ES') + ' de daño' : '') + (com ? '\n*' + com + '*' : ''), footer: rn >= 3 ? { text: 'Racha: ' + rn + (rw ? ' victorias' : ' derrotas') + ' seguidas' } : undefined });
+        }
+      }
+    }
+    if (D.inicioPartida) {
+      const ini = live.filter(i => !(old.live || []).includes(i));
+      if (ini.length) emb.push({ title: ini.length === 1 ? 'Partida en marcha' : 'Partidas en marcha', description: ini.map(nom).join(', ') + (ini.length === 1 ? ' ha empezado una partida.' : ' han empezado partida.'), color: 0x7DB1FF });
+    }
+    for (let i = 0; i < Math.min(emb.length, 30); i += 10) await discord({ username: 'PlazaSide LOL', embeds: emb.slice(i, i + 10) });
+    if (emb.length) console.log('Discord:', emb.length, 'avisos enviados');
+    anuncio = nAnuncio; avisos = { ini: nIni, rec: nRec };
   } catch (e) { console.log('Discord falló:', e.message); }
 }
 save(live, notFound);

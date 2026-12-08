@@ -27,5 +27,12 @@
     "tamayosk8#999",
     "tamayosk8#EUW",
     "GITANOPSOEVITAL#619"
-  ]
+  ],
+  "url": "https://julianleog.github.io/plazaside/",
+  "discord": {
+    "inicioPartida": true,
+    "resultados": true,
+    "rangos": true,
+    "semana": true
+  }
 }
