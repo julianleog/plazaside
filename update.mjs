@@ -9,6 +9,10 @@ const ranks = old.v === 2 ? old.ranks || {} : {};
 const base = old.v === 2 ? old.base || {} : {};
 const rangos = old.v === 2 ? old.rangos || {} : {};
 const baseDiv = old.v === 2 ? old.baseDiv || {} : {};
+const REN = { 'TEFARMEOAURA#619': 'GITANOPSOEVITAL#619' };
+const ren = o => { if (o) for (const [a, b] of Object.entries(REN)) if (a in o) { o[b] = o[a]; delete o[a]; } };
+for (const m of Object.values(matches)) { ren(m.p); ren(m.x); ren(m.f); }
+ren(ranks); ren(rangos); for (const k in base) ren(base[k]); for (const k in baseDiv) ren(baseDiv[k]);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let last = 0;
 
@@ -86,22 +90,29 @@ for (const [mid, m] of Object.entries(matches)) {
 
 let tl = 0;
 for (const [mid, m] of Object.entries(matches)) {
-  if (m.f || tl >= 50 || !Object.keys(m.p || {}).length) continue;
+  if (m.fv === 2 || tl >= 50 || !Object.keys(m.p || {}).length) continue;
   const t = await api(cfg.routing, `/lol/match/v5/matches/${mid}/timeline`);
   tl++;
   m.f = {};
+  m.fv = 2;
   if (t) {
     const pid = {};
     for (const x of t.info.participants) if (byPuuid[x.puuid]) pid[x.participantId] = byPuuid[x.puuid];
     const kills = t.info.frames.flatMap(fr => fr.events || []).filter(e => e.type === 'CHAMPION_KILL');
     const first = kills[0], pk = {};
     for (const e of kills) if (e.killerId && !(e.killerId in pk)) pk[e.killerId] = Math.round(e.timestamp / 1000);
-    for (const [n, id] of Object.entries(pid)) m.f[id] = [pk[n] ?? null, first && first.victimId == n ? 1 : 0, first && first.killerId == n ? 1 : 0];
+    const ev = t.info.frames.flatMap(fr => fr.events || []);
+    const eq = e => e.killerTeamId ?? (e.killerId ? (e.killerId <= 5 ? 100 : 200) : null);
+    const tw = ev.find(e => e.type === 'BUILDING_KILL' && e.buildingType === 'TOWER_BUILDING');
+    const dr = ev.find(e => e.type === 'ELITE_MONSTER_KILL' && e.monsterType === 'DRAGON');
+    const hr = ev.find(e => e.type === 'ELITE_MONSTER_KILL' && (e.monsterType === 'HORDE' || e.monsterType === 'RIFTHERALD'));
+    m.g = { ft: tw ? (tw.killerId ? (tw.killerId <= 5 ? 100 : 200) : (tw.teamId === 100 ? 200 : 100)) : null, dr: dr ? eq(dr) : null };
+    for (const [n, id] of Object.entries(pid)) m.f[id] = [pk[n] ?? null, first && first.victimId == n ? 1 : 0, first && first.killerId == n ? 1 : 0, tw && tw.killerId == n ? 1 : 0, dr && dr.killerId == n ? 1 : 0, hr && hr.killerId == n ? 1 : 0];
   }
   if (tl % 30 === 0) save(old.live || [], notFound);
 }
 
-console.log('Versión v5 · detalles extra:', ex, '· timelines:', tl);
+console.log('Versión v6 · detalles extra:', ex, '· timelines:', tl);
 const mes = 'C' + Math.floor((Date.now() - Date.parse('2026-12-06T00:00:00+01:00')) / 604800000);
 for (const [id, puuid] of Object.entries(puuids)) {
   try {

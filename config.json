@@ -2,11 +2,30 @@
   "region": "euw1",
   "routing": "europe",
   "desde": "2026-11-01",
-  "colas": [400, 420, 430, 440, 450, 490],
+  "colas": [
+    400,
+    420,
+    430,
+    440,
+    450,
+    490
+  ],
   "jugadores": [
-    "jeremy wade#5816", "ACKK Pestosa#MAN", "Alonsimus#619", "DaniDAMAGE#3276",
-    "gagli360#2132", "Jrtelle#EUW", "JulianLeog11#EUW", "midrojadulterada#EUW",
-    "Midrojapura#EUW", "PITBULLFURIOSO#MG9", "poolan#2518", "poolanski#2410",
-    "SiluroEnParo#7636", "tamayosk8#999", "tamayosk8#EUW", "GITANOPSOEVITAL#619"
+    "jeremy wade#5816",
+    "ACKK Pestosa#MAN",
+    "Alonsimus#619",
+    "DaniDAMAGE#3276",
+    "gagli360#2132",
+    "Jrtelle#EUW",
+    "JulianLeog11#EUW",
+    "midrojadulterada#EUW",
+    "Midrojapura#EUW",
+    "PITBULLFURIOSO#MG9",
+    "poolan#2518",
+    "poolanski#2410",
+    "SiluroEnParo#7636",
+    "tamayosk8#999",
+    "tamayosk8#EUW",
+    "GITANOPSOEVITAL#619"
   ]
 }
