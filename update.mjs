@@ -100,7 +100,7 @@ for (const id of cfg.jugadores) {
 
 const extra = inf => {
   const x = {};
-  for (const q of inf.participants) if (byPuuid[q.puuid]) x[byPuuid[q.puuid]] = [q.wardsPlaced || 0, q.detectorWardsPlaced ?? q.visionWardsBoughtInGame ?? 0, q.totalDamageDealtToChampions || 0, q.turretTakedowns ?? q.turretKills ?? 0, q.inhibitorTakedowns ?? q.inhibitorKills ?? 0, (q.totalMinionsKilled || 0) + (q.neutralMinionsKilled || 0), q.championName || '', q.teamId ?? null];
+  for (const q of inf.participants) if (byPuuid[q.puuid]) x[byPuuid[q.puuid]] = [q.wardsPlaced || 0, q.detectorWardsPlaced ?? q.visionWardsBoughtInGame ?? 0, q.totalDamageDealtToChampions || 0, q.turretTakedowns ?? q.turretKills ?? 0, q.inhibitorTakedowns ?? q.inhibitorKills ?? 0, (q.totalMinionsKilled || 0) + (q.neutralMinionsKilled || 0), q.championName || '', q.teamId ?? null, q.teamPosition || '', q.visionScore ?? 0, q.goldEarned ?? 0, [q.item0, q.item1, q.item2, q.item3, q.item4, q.item5, q.item6].map(n => n || 0)];
   return x;
 };
 let nuevos = 0;
@@ -120,7 +120,7 @@ for (const [id, puuid] of Object.entries(puuids)) {
     if (!m) continue;
     const inf = m.info, p = {};
     for (const x of inf.participants) if (byPuuid[x.puuid]) p[byPuuid[x.puuid]] = [x.win ? 1 : 0, x.kills, x.deaths, x.assists];
-    matches[mid] = { s: inf.gameStartTimestamp, t: inf.gameEndTimestamp || inf.gameStartTimestamp + inf.gameDuration * 1000, q: inf.queueId, r: inf.gameDuration < 300 ? 1 : 0, p, x: extra(inf), xv: 2 };
+    matches[mid] = { s: inf.gameStartTimestamp, t: inf.gameEndTimestamp || inf.gameStartTimestamp + inf.gameDuration * 1000, q: inf.queueId, r: inf.gameDuration < 300 ? 1 : 0, p, x: extra(inf), xv: 3 };
     nuevas.push(mid);
     if (++nuevos % 50 === 0) save(old.live || [], notFound);
   }
@@ -128,11 +128,11 @@ for (const [id, puuid] of Object.entries(puuids)) {
 
 let ex = 0;
 for (const [mid, m] of Object.entries(matches)) {
-  if (m.xv === 2 || ex >= 50 || !Object.keys(m.p || {}).length) continue;
+  if (m.xv === 3 || ex >= 50 || !Object.keys(m.p || {}).length) continue;
   const d = await api(cfg.routing, `/lol/match/v5/matches/${mid}`);
   ex++;
   m.x = d ? extra(d.info) : {};
-  m.xv = 2;
+  m.xv = 3;
   if (ex % 25 === 0) save(old.live || [], notFound);
 }
 
@@ -160,7 +160,7 @@ for (const [mid, m] of Object.entries(matches)) {
   if (tl % 30 === 0) save(old.live || [], notFound);
 }
 
-console.log('Versión v8 · detalles extra:', ex, '· timelines:', tl);
+console.log('Versión v9 · detalles extra:', ex, '· timelines:', tl);
 const rangosAntes = JSON.parse(JSON.stringify(rangos));
 const mes = 'C' + Math.floor((Date.now() - Date.parse('2026-12-06T00:00:00+01:00')) / 604800000);
 for (const [id, puuid] of Object.entries(puuids)) {
