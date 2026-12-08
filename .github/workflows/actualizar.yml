@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
+    inputs:
+      probar_discord:
+        description: 'Enviar mensaje de prueba a Discord'
+        type: boolean
+        default: false
 permissions:
   contents: write
   pages: write
@@ -26,6 +31,8 @@ jobs:
         run: node update.mjs
         env:
           RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          PROBAR_DISCORD: ${{ inputs.probar_discord }}
       - name: Guardar datos
         if: always()
         run: |
