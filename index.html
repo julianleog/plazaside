@@ -175,6 +175,7 @@ dialog.wide{width:min(980px,calc(100% - 24px))}
     </div>
   </div>
   <div class="sec" id="vApuestas" style="display:none"></div>
+  <div class="sec" id="vRec" style="display:none"></div>
   <div class="sec" id="vClas" style="display:none"></div>
   <p class="legal">PlazaSide LOL no está respaldado por Riot Games y no refleja las opiniones de Riot Games ni de nadie involucrado oficialmente en la producción o gestión de las propiedades de Riot Games. Riot Games y todas las propiedades asociadas son marcas comerciales o marcas registradas de Riot Games, Inc.</p>
 </div>
@@ -194,7 +195,7 @@ const AYUDA = { fb: 'Primera sangre: que consiga el primer asesinato de toda la 
 const PRIOR = { fb: .1, fd: .1, ftp: .1, fdp: .1, fhp: .1 };
 const PTS = 100, PTS_LIGA = 300, PTS_LIGA_PARCIAL = 100, INICIAL = 1000, BONUS_VICTORIA = 100, PENAL = 60;
 const SVG = d => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
-const ICONOS = { ranking: SVG('<path d="M6 20V11M12 20V4M18 20v-6"/>'), apuestas: SVG('<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>'), clas: SVG('<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/>') };
+const ICONOS = { ranking: SVG('<path d="M6 20V11M12 20V4M18 20v-6"/>'), apuestas: SVG('<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>'), clas: SVG('<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/>'), rec: SVG('<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>') };
 let data = null, periodo = 'mes', vista = 'ranking', sub = 'apostar', filas = null, vivas = [], resultados = [], ELEG = [], borrador = {}, perfilId = null;
 let yo = sessionStorage.getItem('yo') || '', pinV = sessionStorage.getItem('pin') || '';
 let sel = { jugador: '', tipo: 'win', dir: 'mas', linea: 3, ficha: 10 };
@@ -276,13 +277,14 @@ const chips = (items, activo, alPulsar, bloqueado) => {
 };
 
 function render() {
-  segmento(document.getElementById('nav'), [['ranking', 'Ranking', ICONOS.ranking], ['apuestas', 'Apuestas', ICONOS.apuestas], ['clas', 'Clasificación', ICONOS.clas]], vista, k => { vista = k; if (k !== 'ranking') filas = null; render(); });
+  segmento(document.getElementById('nav'), [['ranking', 'Ranking', ICONOS.ranking], ['apuestas', 'Apuestas', ICONOS.apuestas], ['rec', 'Récords', ICONOS.rec], ['clas', 'Clasificación', ICONOS.clas]], vista, k => { vista = k; if (k !== 'ranking') filas = null; render(); });
   segmento(document.getElementById('sub'), Object.entries(PERIODOS), periodo, k => { periodo = k; render(); });
   document.getElementById('vRanking').style.display = vista === 'ranking' ? '' : 'none';
   document.getElementById('vApuestas').style.display = vista === 'apuestas' ? '' : 'none';
   document.getElementById('vClas').style.display = vista === 'clas' ? '' : 'none';
+  document.getElementById('vRec').style.display = vista === 'rec' ? '' : 'none';
   if (!data) return;
-  if (vista === 'ranking') renderRanking(); else if (vista === 'apuestas') renderApuestas(); else renderClas();
+  if (vista === 'ranking') renderRanking(); else if (vista === 'apuestas') renderApuestas(); else if (vista === 'rec') renderRecords(); else renderClas();
   if (document.getElementById('perfil').open) renderPerfil();
 }
 
@@ -433,6 +435,47 @@ function filaPartida(m, id) {
   if (v[2] === 0) mb.appendChild(etiqueta('Sin morir', '#3DD6A3'));
   if (mb.children.length) r.appendChild(mb);
   return r;
+}
+
+function calcRecords() {
+  const R = {}, ev = [], cur = {}, dia = {};
+  const T = { md: ['Más muertes en una partida', v => v + ' muertes'], mk: ['Más asesinatos en una partida', v => v + ' asesinatos'], ma: ['Más asistencias en una partida', v => v + ' asistencias'], dmg: ['Más daño en una partida', v => v.toLocaleString('es-ES') + ' de daño'], kda: ['Mejor KDA en una partida', v => v.toFixed(2) + ':1'], cs: ['Más minions en una partida', v => v + ' minions'], csm: ['Más minions por minuto', v => v.toFixed(1) + ' por minuto'], vis: ['Más puntuación de visión', v => v + ' puntos'], gold: ['Más oro en una partida', v => v.toLocaleString('es-ES') + ' de oro'], cw: ['Más guardianes de control', v => v + ' guardianes'], tor: ['Más torretas e inhibidores', v => v + ' estructuras'], lar: ['Partida más larga', v => fmtT(v)], cor: ['Partida más corta', v => fmtT(v), true], fk: ['Primera kill más rápida', v => fmtT(v), true], fkl: ['Primera kill más tardía', v => fmtT(v)], ws: ['Mayor racha de victorias', v => v + ' seguidas'], ls: ['Mayor racha de derrotas', v => v + ' seguidas'], dia: ['Más partidas en un día', v => v + ' partidas'] };
+  const rec = (k, v, id, m) => { if (v == null || !isFinite(v)) return; const b = R[k]; if (b && !(T[k][2] ? v < b.v : v > b.v)) return; if (b) ev.push({ k, de: b, a: { v, id, m } }); R[k] = { v, id, m }; };
+  for (const m of ELEG) {
+    const dur = m.s ? (m.t - m.s) / 1000 : null, primero = Object.keys(m.p)[0];
+    if (dur && dur > 0) { rec('lar', dur, primero, m); rec('cor', dur, primero, m); }
+    for (const id in m.p) {
+      const [w, k, d, a] = m.p[id], x = m.x && m.x[id], f = m.f && m.f[id];
+      rec('md', d, id, m); rec('mk', k, id, m); rec('ma', a, id, m);
+      if (k + a >= 10) rec('kda', (k + a) / Math.max(d, 1), id, m);
+      if (x) { rec('dmg', x[2], id, m); rec('cs', x[5], id, m); if (dur && dur > 900) rec('csm', x[5] / (dur / 60), id, m); if (x[9] != null) rec('vis', x[9], id, m); if (x[10] != null) rec('gold', x[10], id, m); rec('cw', x[1], id, m); rec('tor', x[3] + x[4], id, m); }
+      if (f && f[0] != null) { rec('fk', f[0], id, m); rec('fkl', f[0], id, m); }
+      const c = cur[id] = w ? (cur[id] > 0 ? cur[id] + 1 : 1) : (cur[id] < 0 ? cur[id] - 1 : -1);
+      rec('ws', c > 0 ? c : null, id, m); rec('ls', c < 0 ? -c : null, id, m);
+      const dk = id + '|' + new Date(m.t).toDateString(); dia[dk] = (dia[dk] || 0) + 1; rec('dia', dia[dk], id, m);
+    }
+  }
+  return { R, ev, T };
+}
+function renderRecords() {
+  const box = document.getElementById('vRec'); box.textContent = '';
+  const { R, ev, T } = calcRecords(), PAL = ['#F0869A', '#E8B64C', '#7DB1FF', '#3DD6A3', '#C98BFF', '#4FD1C5'];
+  box.appendChild(el('h2', 'sech big', 'SALÓN DE LA FAMA: RÉCORDS'));
+  box.appendChild(el('p', 'muted', 'Cada récord se mantiene hasta que alguien lo supera. Cuentan todas las partidas guardadas desde el ' + new Date(data.desde).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' }) + '. Pulsa un récord para ver el perfil de quien lo tiene.'));
+  const g = el('div', 'cgrid'); let i = 0;
+  for (const k in T) {
+    const b = R[k], c = el('div', 'cc'); c.style.setProperty('--c', PAL[i++ % 6]); c.appendChild(el('b', '', T[k][0]));
+    if (!b) { c.appendChild(el('div', 'n1', 'Sin récord aún')); g.appendChild(c); continue; }
+    c.appendChild(el('div', 'n1', T[k][1](b.v)));
+    const h = el('div', 'l1'); h.style.marginTop = '6px'; const x = b.m.x && b.m.x[b.id];
+    if (x && x[6]) h.appendChild(iconoCampeon(x[6])); const n = el('div'); n.appendChild(el('div', 'nom', nombre(b.id))); n.appendChild(el('small', '', (x && x[6] ? x[6] + ' · ' : '') + ago(b.m.t))); h.appendChild(n); c.appendChild(h);
+    c.onclick = () => abrirPerfil(b.id); g.appendChild(c);
+  }
+  box.appendChild(g);
+  const h = el('div', 'box'); h.appendChild(el('h2', 'sech', 'Últimos récords batidos'));
+  if (!ev.length) h.appendChild(el('p', 'muted', 'Todavía nadie ha batido ningún récord. El primero que lo haga saldrá aquí.'));
+  ev.slice(-10).reverse().forEach(e => { const p = el('div', 'pl'); p.append(el('span', '', T[e.k][0] + ': ' + nombre(e.a.id) + (e.a.id === e.de.id ? ' se supera a sí mismo' : ' le quita el récord a ' + nombre(e.de.id))), el('span', 'est-abierta', T[e.k][1](e.de.v) + ' → ' + T[e.k][1](e.a.v) + ' · ' + ago(e.a.m.t))); h.appendChild(p); });
+  box.appendChild(h);
 }
 function abrirPerfil(id) { perfilId = id; verMas = 15; renderPerfil(); const d = document.getElementById('perfil'); if (!d.open) d.showModal(); }
 function renderPerfil() {
@@ -757,7 +800,7 @@ dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 function aplicar(d, auto) {
   data = d; prepara();
   document.getElementById('estado').textContent = 'Ranking privado · EUW · actualizado: ' + new Date(d.checkedAt || d.updatedAt).toLocaleString('es-ES');
-  if (!auto || vista === 'ranking') render();
+  if (!auto || vista === 'ranking' || vista === 'rec') render();
 }
 function cargarDatos(auto) {
   return fetch('data.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(d => aplicar(d, auto)).catch(() => { if (!data) document.getElementById('estado').textContent = 'Aún no hay datos. Ejecuta la acción "Actualizar ranking" en GitHub.'; });
