@@ -130,6 +130,7 @@ dialog.wide{width:min(980px,calc(100% - 24px))}
 .heat{display:flex;gap:4px;flex-wrap:wrap}.heat i{width:22px;height:22px;border-radius:5px;background:#26304F;display:block}
 .sub2{font-size:15px;font-weight:700;margin:6px 0 0}
 .fila,.cc,.crow{cursor:pointer}
+.anuncio{background:linear-gradient(135deg,#46380F,#1A1405);border:1px solid #E8B64C88;border-radius:16px;padding:14px 18px;font-weight:600;color:#FFE9B0;line-height:1.4}
 .brand{display:flex;align-items:center;gap:14px}
 .logo{width:56px;height:56px;border-radius:16px;object-fit:cover;border:1px solid #2A3350;flex:none}
 .banner{width:100%;max-height:380px;object-fit:cover;object-position:center 22%;border-radius:22px;border:1px solid #2A3350;display:block;box-shadow:0 0 40px #3A1F6A44}
@@ -174,6 +175,7 @@ dialog.wide{width:min(980px,calc(100% - 24px))}
     <div class="seg" id="nav"></div>
   </div>
   <div class="sec" id="vRanking">
+    <div id="anuncio" class="anuncio" style="display:none"></div>
     <img id="banner" class="banner" src="banner.jpg" alt="Foto del grupo">
     <div class="hero" id="hero"></div>
     <p class="muted" id="heroPie"></p>
@@ -217,7 +219,7 @@ let data = null, periodo = 'mes', vista = 'ranking', sub = 'apostar', filas = nu
 let yo = sessionStorage.getItem('yo') || '', pinV = sessionStorage.getItem('pin') || '';
 let sel = { jugador: '', tipo: 'win', dir: 'mas', linea: 3, ficha: 10 };
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
-const nombre = id => { const n = id.slice(0, id.lastIndexOf('#')); return data.jugadores.filter(j => j.id.startsWith(n + '#')).length > 1 ? id : n; };
+const nombre = id => { if (CFG.alias && CFG.alias[id]) return CFG.alias[id]; const n = id.slice(0, id.lastIndexOf('#')); return data.jugadores.filter(j => j.id.startsWith(n + '#')).length > 1 ? id : n; };
 const mesKey = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
 const MES = mesKey(new Date());
 const f1 = x => Number(x).toLocaleString('es-ES', { maximumFractionDigits: 2 });
@@ -238,7 +240,8 @@ function desdeMs() {
   if (periodo === 'mes') return Date.now() - 30 * 864e5;
   return 0;
 }
-function prepara() { ELEG = Object.values(data.matches).filter(m => !m.r && data.colas.includes(m.q)).sort((a, b) => a.t - b.t); }
+function prepara() { const ex = CFG.excluidas || []; ELEG = Object.entries(data.matches).filter(([id, m]) => !m.r && data.colas.includes(m.q) && !ex.includes(id)).map(([, m]) => m).sort((a, b) => a.t - b.t); }
+const MINP = () => CFG.minPart ?? 3;
 function agg(a, b) {
   const S = {};
   data.jugadores.forEach(j => S[j.id] = { g: 0, w: 0, l: 0, k: 0, d: 0, a: 0, mk: 0, md: 0, ma: 0, zd: 0, ws: 0, ls: 0, cur: 0, noche: 0, gf: 0, sb: 0, pm: 0, tk: 0, sum: 0, gx: 0, cw: 0, dmg: 0, mdmg: 0, cs: 0, tur: 0, inh: 0, ch: new Set() });
@@ -308,7 +311,7 @@ function render() {
 
 function detalle(s) { return 'WR ' + Math.round(100 * s.w / s.g) + '% · KDA ' + ((s.k + s.a) / Math.max(s.d, 1)).toFixed(2) + ' · ' + fmtN(s.d / s.g) + ' muertes por partida · ' + s.g + ' partidas'; }
 function resumenCiclo(k) {
-  const S = agg(cicloIni(k), cicloIni(k + 1)), ids = Object.keys(S).filter(i => S[i].g >= 3);
+  const S = agg(cicloIni(k), cicloIni(k + 1)), ids = Object.keys(S).filter(i => S[i].g >= MINP());
   if (ids.length < 2) return null;
   const mets = [[s => s.w / s.g, 1], [s => (s.k + s.a) / Math.max(s.d, 1), 1], [s => s.k / s.g, 1], [s => s.d / s.g, -1], [s => s.a / s.g, 1], [s => s.gx >= 3 ? s.dmg / s.gx : null, 1], [s => s.gx >= 3 ? s.cs / s.gx : null, 1], [s => s.gx >= 3 ? s.cw / s.gx : null, 1]];
   const sc = {}, nm = {};
@@ -329,8 +332,8 @@ function renderHero() {
     else { c.appendChild(el('div', 'big dots', 'ELIGIÉNDOLO')); c.appendChild(el('div', 'muted', 'Se decide en ' + falta + '.')); }
     return c;
   };
-  h.appendChild(card('mal', 'ES EL MANCO DE LA SEMANA', res && res.manco));
-  h.appendChild(card('bien', 'EL MEJOR DE LA SEMANA', res && res.mejor));
+  h.appendChild(card('mal', CFG.tituloManco || 'ES EL MANCO DE LA SEMANA', res && res.manco));
+  h.appendChild(card('bien', CFG.tituloMejor || 'EL MEJOR DE LA SEMANA', res && res.mejor));
   document.getElementById('heroPie').textContent = (k > 0 ? 'Resultado de la semana del ' + fecha(cicloIni(k - 1)) + ' al ' + fecha(cicloIni(k) - 1) + '. ' : '') + 'Se elige cada 7 días con la media de todas las estadísticas (victorias, KDA, daño, minions, visión…). Próxima elección en ' + falta + '.';
 }
 function renderRanking() {
@@ -338,7 +341,7 @@ function renderRanking() {
   const live = new Set(data.live || []), S = agg(desdeMs(), Infinity);
   const stats = data.jugadores.map(j => ({ id: j.id, nf: j.noEncontrado, ...S[j.id] }));
   const wr = s => s.g ? s.w / s.g : -1;
-  stats.sort((a, b) => (b.g >= 3) - (a.g >= 3) || wr(b) - wr(a) || b.g - a.g);
+  stats.sort((a, b) => (b.g >= MINP()) - (a.g >= MINP()) || wr(b) - wr(a) || b.g - a.g);
   const t = document.getElementById('tabla'); t.textContent = '';
   const h = el('div', 'row h');
   ['#', 'Jugador', 'Jug.', 'Gan.', 'Perd.', '% victorias'].forEach((x, i) => h.appendChild(el('span', i > 1 && i < 5 ? 'n' : '', x)));
@@ -348,7 +351,7 @@ function renderRanking() {
     r.tabIndex = 0; r.setAttribute('role', 'button'); r.setAttribute('aria-label', 'Ver perfil de ' + nombre(s.id));
     r.onclick = () => abrirPerfil(s.id);
     r.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirPerfil(s.id); } };
-    r.appendChild(el('span', 'pos' + (i < 3 && s.g >= 3 ? ' g' : ''), i + 1));
+    r.appendChild(el('span', 'pos' + (i < 3 && s.g >= MINP() ? ' g' : ''), i + 1));
     const n = el('div', 'nm'), l1 = el('div', 'l1'), nom = el('span', 'nom', nombre(s.id)); nom.title = s.id;
     l1.appendChild(nom); l1.appendChild(chip(s.id)); n.appendChild(l1);
     n.appendChild(el('span', live.has(s.id) ? 'live' : 'off', s.nf ? 'ID no encontrado' : live.has(s.id) ? 'En partida' : 'Desconectado'));
@@ -367,7 +370,7 @@ function renderRanking() {
 }
 function renderCuri() {
   const c = document.getElementById('curi'); c.textContent = '';
-  const A = agg(desdeMs(), Infinity), ids = Object.keys(A), M = 3;
+  const A = agg(desdeMs(), Infinity), ids = Object.keys(A), M = MINP();
   const top = (f, v, t, asc) => { const L = ids.filter(i => f(A[i])).sort((a, b) => (asc ? 1 : -1) * (v(A[a]) - v(A[b])) || A[b].g - A[a].g); return L.length ? [L[0], t(A[L[0]])] : null; };
   const g = s => s.g >= M, gf = s => s.gf >= M, gx = s => s.gx >= M, kda = s => (s.k + s.a) / Math.max(s.d, 1);
   const D = [
@@ -398,9 +401,9 @@ function renderCuri() {
   ];
   const PAL = ['#F0869A', '#E8B64C', '#7DB1FF', '#3DD6A3', '#C98BFF', '#4FD1C5'];
   const carta = ([k0, t, r], i) => { const d = el('div', 'cc'); d.style.setProperty('--c', PAL[i % 6]); d.appendChild(el('b', '', t)); d.appendChild(el('div', 'n1', r ? nombre(r[0]) : 'Sin datos aún')); if (r) { d.appendChild(el('small', '', r[1])); d.onclick = () => abrirPerfil(r[0]); } return d; };
-  const DV = D.filter(x => !(CFG.curiosOff || []).includes(x[0])); const g1 = el('div', 'cgrid'); DV.slice(0, 8).forEach((x, i) => g1.appendChild(carta(x, i))); c.appendChild(g1);
-  const mas = el('details', 'mas'); mas.appendChild(el('summary', '', 'Ver las ' + (DV.length - 8) + ' curiosidades restantes'));
-  const g2 = el('div', 'cgrid'); DV.slice(8).forEach((x, i) => g2.appendChild(carta(x, i + 8))); mas.appendChild(g2); if (DV.length > 8) c.appendChild(mas);
+  const DV = D.filter(x => !(CFG.curiosOff || []).includes(x[0])); const NV = CFG.curiosVis ?? 8; const g1 = el('div', 'cgrid'); DV.slice(0, NV).forEach((x, i) => g1.appendChild(carta(x, i))); c.appendChild(g1);
+  const mas = el('details', 'mas'); mas.appendChild(el('summary', '', 'Ver las ' + (DV.length - NV) + ' curiosidades restantes'));
+  const g2 = el('div', 'cgrid'); DV.slice(NV).forEach((x, i) => g2.appendChild(carta(x, i + NV))); mas.appendChild(g2); if (DV.length > NV) c.appendChild(mas);
   let tot = 0, an = 0, ax = 0; const a0 = desdeMs();
   for (const m of ELEG) if (m.t >= a0) { tot++; if (m.f) an++; if (m.x) ax++; }
   c.appendChild(el('p', 'muted', (an < tot || ax < tot ? 'Analizadas ' + Math.min(an, ax) + ' de ' + tot + ' partidas (se van completando solas). ' : 'Basado en ' + tot + ' partidas. ') + 'Hacen falta 3 partidas para salir en una curiosidad.')).style.marginTop = '12px';
@@ -587,10 +590,11 @@ function cuota(b) {
   let c2 = 0, n2 = 0;
   for (const m of E.filter(m => b.jugador in m.p).slice(-30)) { const r = evalu(b, m, b.jugador); if (r !== null) { n2++; if (r) c2++; } }
   const p = Math.min(.95, Math.max(.0005, (c2 + 4 * pg) / (n2 + 4)));
-  return Math.max(1.05, Math.round(0.9 / p * 20) / 20);
+  const cm = (CFG.apu || {}).cuotaMax || 0, cu = Math.max(1.05, Math.round(0.9 / p * 20) / 20);
+  return cm ? Math.min(cm, cu) : cu;
 }
 function resolver(b) {
-  const t0 = Date.parse(b.creada), c = cuota(b), viejo = Date.now() - t0 > 7 * 864e5;
+  const t0 = Date.parse(b.creada), c = cuota(b), viejo = Date.now() - t0 > ((CFG.apu || {}).dias || 7) * 864e5;
   const m = ELEG.find(m => b.jugador in m.p && (m.s || m.t) > t0);
   const r = m ? evalu(b, m, b.jugador) : null;
   if (r === null) return { c, est: viejo ? 'anulada' : 'abierta' };
@@ -605,6 +609,7 @@ function cuenta(votante, mes) {
     const f = Number(r.b.ficha);
     if (r.est === 'ganada') { saldo += f * (r.c - 1); g++; } else if (r.est === 'perdida') { saldo -= f; p++; } else if (r.est === 'abierta') juego += f;
   }
+  for (const a of CFG.ajustes || []) if (a.id === votante && a.t >= REINICIO && mesKey(new Date(a.t)) === mes) saldo += Number(a.v);
   saldo = Math.max(0, saldo);
   return { saldo, juego, disp: Math.max(0, saldo - juego), g, p, vic, der };
 }
@@ -651,6 +656,7 @@ async function renderApuestas() {
   ({ apostar: tabApostar, mis: tabMis, pred: tabPred, guia: tabGuia })[sub](box);
 }
 function tabApostar(box) {
+  if (CFG.apu && CFG.apu.on === false) { const b = el('div', 'box'); b.appendChild(el('p', 'muted', 'Las apuestas están cerradas ahora mismo.')); box.appendChild(b); return; }
   const live = new Set(data.live || []), f = el('div', 'box form');
   f.appendChild(el('h2', '', '1. Elige jugador'));
   f.appendChild(chips(data.jugadores.map(j => [j.id, nombre(j.id), j.id === yo ? 'eres tú' : live.has(j.id) ? 'en partida' : '']), sel.jugador, k => { sel.jugador = k; renderApuestas(); }));
@@ -663,8 +669,9 @@ function tabApostar(box) {
     if (!sel.jugador) { prev.textContent = 'Elige un jugador.'; btn.disabled = true; return; }
     const c = cuota({ ...sel, creada: new Date().toISOString() });
     prev.textContent = 'Cuota ×' + c.toFixed(2) + ' · si aciertas ganas ' + f1(sel.ficha * (c - 1)) + ' fichas (recibes ' + f1(sel.ficha * c) + ')';
-    btn.disabled = !yo || !(sel.ficha > 0) || sel.ficha > d + 1e-9 || sel.jugador === yo;
-    msg.textContent = !yo ? 'Elige quién eres arriba y pulsa Entrar.' : sel.jugador === yo ? 'No puedes apostar por ti mismo.' : sel.ficha > d ? 'No tienes tantas fichas disponibles.' : '';
+    const fmax = (CFG.apu || {}).fichaMax || 0;
+    btn.disabled = !yo || !(sel.ficha > 0) || sel.ficha > d + 1e-9 || sel.jugador === yo || (fmax > 0 && sel.ficha > fmax);
+    msg.textContent = !yo ? 'Elige quién eres arriba y pulsa Entrar.' : sel.jugador === yo ? 'No puedes apostar por ti mismo.' : sel.ficha > d ? 'No tienes tantas fichas disponibles.' : fmax && sel.ficha > fmax ? 'Máximo ' + fmax + ' fichas por apuesta.' : '';
   };
   if (TEAM.includes(sel.tipo)) f.appendChild(chips(sel.tipo === 'fdt' ? [['mi', 'La jungla de su equipo'], ['rival', 'La jungla rival']] : [['mi', 'Su equipo'], ['rival', 'El equipo rival']], sel.dir, k => { sel.dir = k; renderApuestas(); }));
   if (STATLINE.includes(sel.tipo)) {
@@ -814,7 +821,7 @@ async function renderClas() {
   box.appendChild(hs);
 }
 
-let CFG = {}, adminPin = sessionStorage.getItem('adm') || '';
+let periodoInit = false, CFG = {}, adminPin = sessionStorage.getItem('adm') || '';
 const CURIOS = [["sb", "Suele hacer la primera sangre"], ["pm", "Suele morir el primero"], ["ws", "Imparable: mejor racha de victorias"], ["ls", "El gafado: peor racha de derrotas"], ["kda", "El carry: mejor KDA"], ["kdaw", "El regalador: peor KDA"], ["kam", "El kamikaze: más muertes por partida"], ["adi", "El adicto: más partidas jugadas"], ["tk", "El que más tarda en su primera kill"], ["tkf", "Gatillo rápido: primera kill más temprana"], ["vis", "Rey de la visión: más guardianes"], ["cie", "El ciego: menos guardianes de visión"], ["dmg", "Máquina de daño por partida"], ["tor", "Destructor de torretas e inhibidores"], ["cs", "El granjero: más minions por partida"], ["cam", "El comodín: más campeones diferentes"], ["one", "El one-trick: menos campeones distintos"], ["rk", "Récord de asesinatos en una partida"], ["rd", "La partida más negra: más muertes"], ["ra", "Récord de asistencias en una partida"], ["rdm", "Récord de daño en una partida"], ["int", "El intocable: partidas sin morir"], ["pac", "El pacifista: menos asesinatos"], ["buho", "El búho nocturno: partidas de 0 a 6 h"]], RECS = [["md", "Más muertes en una partida"], ["mk", "Más asesinatos en una partida"], ["ma", "Más asistencias en una partida"], ["dmg", "Más daño en una partida"], ["kda", "Mejor KDA en una partida"], ["cs", "Más minions en una partida"], ["csm", "Más minions por minuto"], ["vis", "Más puntuación de visión"], ["gold", "Más oro en una partida"], ["cw", "Más guardianes de control"], ["tor", "Más torretas e inhibidores"], ["lar", "Partida más larga"], ["cor", "Partida más corta"], ["fk", "Primera kill más rápida"], ["fkl", "Primera kill más tardía"], ["ws", "Mayor racha de victorias"], ["ls", "Mayor racha de derrotas"], ["dia", "Más partidas en un día"]];
 const COLAS = [[420, 'Clasificatoria Solo/Dúo'], [440, 'Clasificatoria Flexible'], [400, 'Normal Draft'], [430, 'Normal a ciegas'], [450, 'ARAM'], [490, 'Partida rápida']];
 function aplicarConfig() {
@@ -823,6 +830,8 @@ function aplicarConfig() {
   ANCLA = CFG.ancla ?? Date.parse('2026-12-06T00:00:00+01:00'); REINICIO = Math.max(ANCLA, CFG.reinicio ?? 0);
   if (CFG.titulo) { document.title = CFG.titulo; document.getElementById('h1').textContent = CFG.titulo; }
   const bn = document.getElementById('banner'); bn.style.display = CFG.bannerOn === false ? 'none' : '';
+  const an = document.getElementById('anuncio'); an.textContent = CFG.anuncio || ''; an.style.display = CFG.anuncio ? '' : 'none';
+  if (!periodoInit && CFG.periodoDef) { periodo = CFG.periodoDef; periodoInit = true; }
   const src = CFG.foto || 'banner.jpg'; if (bn.getAttribute('src') !== src) bn.src = src;
 }
 async function cargarConfig() {
@@ -881,6 +890,46 @@ function renderAdmin() {
   const rf = el('button', '', 'Volver a la foto original'); rf.onclick = () => { nueva = ''; pv.src = 'banner.jpg'; };
   bp.append(ti, bo, fi, pv, rf);
   boton(bp, 'Guardar', async () => { let r = await guardarCfg('titulo', ti.value.trim()); if (r === 'ok') r = await guardarCfg('bannerOn', bi.checked); if (r === 'ok' && nueva !== null) r = await guardarCfg('foto', nueva); return r; });
+  // anuncio y textos
+  const ban = seccion('Anuncio en portada', 'Un mensaje destacado arriba del todo del Ranking (un torneo, una norma nueva…). Déjalo vacío para quitarlo.');
+  const at = el('input'); at.value = CFG.anuncio || ''; at.placeholder = 'Ej.: ¡Este sábado, torneo a las 20:00!'; ban.appendChild(at);
+  boton(ban, 'Guardar', () => guardarCfg('anuncio', at.value.trim()));
+  const varios = async o => { for (const k in o) { const r = await guardarCfg(k, o[k]); if (r !== 'ok') return r; } return 'ok'; };
+  const bk = seccion('Ranking y curiosidades', 'Cómo se muestran el ranking, las curiosidades y los premios semanales.');
+  const kc = [['minPart', 'Partidas mínimas para salir en rankings y curiosidades', CFG.minPart ?? 3], ['curiosVis', 'Curiosidades que se ven sin desplegar', CFG.curiosVis ?? 8]], kin = {}, kr = el('div', 'rows');
+  kc.forEach(([k, t, v]) => { const l = el('label', '', t), i = el('input'); i.type = 'number'; i.min = 0; i.value = v; kin[k] = i; l.appendChild(i); kr.appendChild(l); }); bk.appendChild(kr);
+  const lp = el('label', '', 'Periodo que se ve al abrir la página'), sp = el('select'); Object.entries(PERIODOS).forEach(([k, v]) => sp.appendChild(new Option(v, k))); sp.value = CFG.periodoDef || 'mes'; lp.appendChild(sp); bk.appendChild(lp);
+  const lm = el('label', '', 'Título del peor de la semana'), im = el('input'); im.value = CFG.tituloManco || ''; im.placeholder = 'ES EL MANCO DE LA SEMANA'; lm.appendChild(im); bk.appendChild(lm);
+  const lj = el('label', '', 'Título del mejor de la semana'), ij = el('input'); ij.value = CFG.tituloMejor || ''; ij.placeholder = 'EL MEJOR DE LA SEMANA'; lj.appendChild(ij); bk.appendChild(lj);
+  boton(bk, 'Guardar', () => varios({ minPart: Math.max(1, Number(kin.minPart.value) || 3), curiosVis: Math.max(0, Number(kin.curiosVis.value) || 0), periodoDef: sp.value, tituloManco: im.value.trim(), tituloMejor: ij.value.trim() }));
+  // apodos
+  const bap = seccion('Apodos', 'Cambia el nombre que se ve de cada jugador. Déjalo vacío para usar su nombre de Riot.');
+  const apIn = {};
+  data.jugadores.forEach(j => { const l = el('label', '', j.id), i = el('input'); i.value = (CFG.alias || {})[j.id] || ''; i.placeholder = j.id.slice(0, j.id.lastIndexOf('#')); apIn[j.id] = i; l.appendChild(i); bap.appendChild(l); });
+  boton(bap, 'Guardar apodos', () => { const o = {}; for (const id in apIn) { const v = apIn[id].value.trim(); if (v) o[id] = v; } return guardarCfg('alias', o); });
+  // reglas de apuestas
+  const bq = seccion('Reglas de las apuestas', 'Abre o cierra las apuestas y pon límites. Un 0 significa sin límite.');
+  const apu = CFG.apu || {}, lo = el('label', 'chk'), io = el('input'); io.type = 'checkbox'; io.checked = apu.on !== false; lo.append(io, el('span', '', 'Apuestas abiertas')); bq.appendChild(lo);
+  const qr = el('div', 'rows'), qc = [['fichaMax', 'Máximo de fichas por apuesta', apu.fichaMax || 0], ['cuotaMax', 'Cuota máxima', apu.cuotaMax || 0], ['dias', 'Días para devolver una apuesta sin partida', apu.dias || 7]], qin = {};
+  qc.forEach(([k, t, v]) => { const l = el('label', '', t), i = el('input'); i.type = 'number'; i.min = 0; i.value = v; qin[k] = i; l.appendChild(i); qr.appendChild(l); }); bq.appendChild(qr);
+  boton(bq, 'Guardar', () => guardarCfg('apu', { on: io.checked, fichaMax: Number(qin.fichaMax.value) || 0, cuotaMax: Number(qin.cuotaMax.value) || 0, dias: Math.max(1, Number(qin.dias.value) || 7) }));
+  // fichas
+  const bf = seccion('Regalar o quitar fichas', 'Suma o resta fichas a un jugador (un premio, una corrección…). Usa un número negativo para quitar.');
+  const fsj = selJugador('Elige jugador'), fn = el('input'), fm = el('input'), lstA = el('div'), aj = [...(CFG.ajustes || [])];
+  fn.type = 'number'; fn.placeholder = 'Fichas (negativo para quitar)'; fm.placeholder = 'Motivo (opcional)';
+  const pintarA = () => { lstA.textContent = ''; aj.slice(-8).reverse().forEach(a => { const r = el('div', 'pl'), q = el('button', 'ch', 'Quitar'); q.onclick = () => { aj.splice(aj.indexOf(a), 1); pintarA(); }; r.append(el('span', '', nombre(a.id) + ': ' + (a.v > 0 ? '+' : '') + a.v + (a.nota ? ' · ' + a.nota : '') + ' · ' + fecha(a.t)), q); lstA.appendChild(r); }); };
+  pintarA();
+  const ab = el('button', '', 'Añadir ajuste'); ab.onclick = () => { const v = Number(fn.value); if (!fsj.value || !v) return; aj.push({ id: fsj.value, v, nota: fm.value.trim(), t: Date.now() }); fn.value = ''; fm.value = ''; pintarA(); };
+  bf.append(fsj, fn, fm, ab, lstA); boton(bf, 'Guardar ajustes', () => guardarCfg('ajustes', aj));
+  // excluir partidas
+  const bx = seccion('Excluir partidas', 'Quita una partida de todas las estadísticas, rankings y récords (por ejemplo una partida troll). Aquí salen las 20 últimas.');
+  const ex = new Set(CFG.excluidas || []);
+  Object.entries(data.matches).filter(([, m]) => !m.r).sort((a, b) => b[1].t - a[1].t).slice(0, 20).forEach(([mid, m]) => { const r = el('div', 'pl'), b = el('button', 'ch', ex.has(mid) ? 'Incluir' : 'Excluir'); b.onclick = () => { if (ex.has(mid)) ex.delete(mid); else ex.add(mid); b.textContent = ex.has(mid) ? 'Incluir' : 'Excluir'; }; r.append(el('span', '', fecha(m.t) + ' · ' + (QN[m.q] || 'Partida') + ' · ' + Object.entries(m.p).map(([id, v]) => nombre(id) + (v[0] ? ' (V)' : ' (D)')).join(', ')), b); bx.appendChild(r); });
+  boton(bx, 'Guardar', async () => { const r = await guardarCfg('excluidas', [...ex]); prepara(); return r; });
+  // inicio de semana
+  const bw = seccion('Inicio de las semanas', 'Fecha y hora en que empieza la primera semana. Cada semana dura 7 días desde ahí. Cámbialo solo si sabes lo que haces: mezcla el historial de predicciones.');
+  const wi = el('input'); wi.type = 'datetime-local'; wi.value = new Date(ANCLA - new Date(ANCLA).getTimezoneOffset() * 6e4).toISOString().slice(0, 16); bw.appendChild(wi);
+  boton(bw, 'Guardar', () => { const t = new Date(wi.value).getTime(); return t > 0 && confirm('¿Seguro que quieres cambiar el inicio de las semanas?') ? guardarCfg('ancla', t) : 'datos'; });
   // reinicio
   const bz = seccion('Zona delicada', 'Reiniciar pone a cero las fichas, las apuestas y los puntos de las predicciones de todos desde este momento. No borra el historial de partidas.'), rz = el('button', '', 'Reiniciar puntos y fichas ahora');
   rz.onclick = async () => { if (!confirm('Esto reinicia los puntos y las fichas de todos. ¿Seguro?')) return; try { rz.textContent = (await guardarCfg('reinicio', Date.now())) === 'ok' ? 'Reiniciado.' : 'No se pudo reiniciar.'; } catch { rz.textContent = 'No se pudo reiniciar.'; } };
