@@ -208,9 +208,9 @@ const LIGAS = { IRON: 'Hierro', BRONZE: 'Bronce', SILVER: 'Plata', GOLD: 'Oro', 
 const TCOL = { IRON: '#9AA0A6', BRONZE: '#C98A52', SILVER: '#B4BECC', GOLD: '#E8B64C', PLATINUM: '#4FD1C5', EMERALD: '#3DD68C', DIAMOND: '#7DB1FF', MASTER: '#C98BFF', GRANDMASTER: '#F0869A', CHALLENGER: '#FFD36E' };
 const ALTOS = ['MASTER', 'GRANDMASTER', 'CHALLENGER'];
 const APUESTAS = [['ganadas', 'Quién ganará más partidas', 'w'], ['perdidas', 'Quién perderá más partidas', 'l'], ['muertes', 'Quién morirá más veces', 'd'], ['kills', 'Quién asesinará a más gente', 'k'], ['liga', 'Quién subirá o bajará de liga', null], ['jugadas', 'Quién jugará más partidas', 'g'], ['asistencias', 'Quién tendrá más asistencias', 'a']];
-const TIPOS = [['win', 'Gana'], ['lose', 'Pierde'], ['k', 'Asesinatos'], ['a', 'Asistencias'], ['d', 'Muertes'], ['dm', 'Daño'], ['fb', 'Primera sangre'], ['fd', 'Muere el primero'], ['ftt', '1.ª torre: equipo'], ['ftp', '1.ª torre: jugador'], ['fdt', '1.er dragón: jungla'], ['fdp', '1.er dragón: jugador'], ['fhp', 'Larvas / heraldo']];
+const TIPOS = [['win', 'Gana'], ['lose', 'Pierde'], ['k', 'Asesinatos'], ['a', 'Asistencias'], ['d', 'Muertes'], ['dm', 'Daño'], ['fb', 'Primera sangre'], ['fd', 'Muere el primero'], ['ftt', '1.ª torre: equipo'], ['ftp', '1.ª torre: jugador'], ['fdt', '1.er dragón: jungla'], ['fdp', '1.er dragón: jugador'], ['fhp', 'Larvas / heraldo'], ['rec', 'Batir un récord']];
 const STATLINE = ['k', 'a', 'd', 'dm'], TEAM = ['ftt', 'fdt'];
-const AYUDA = { fb: 'Primera sangre: que consiga el primer asesinato de toda la partida.', fd: 'Muere el primero: que sea el primer jugador en morir de toda la partida.', dm: 'Daño: el daño total que hace a campeones en la partida. Escribe un número, por ejemplo 20000.', ftt: 'Primera torre (equipo): qué equipo destruye la primera torre de la partida.', ftp: 'Primera torre (jugador): que sea él quien destruya la primera torre.', fdt: 'Primer dragón (jungla): qué equipo, y por tanto qué jungla, mata el primer dragón.', fdp: 'Primer dragón (jugador): que sea él quien mate el primer dragón.', fhp: 'Larvas o heraldo: que sea él quien mate las primeras larvas del vacío o el primer heraldo.' };
+const AYUDA = { fb: 'Primera sangre: que consiga el primer asesinato de toda la partida.', fd: 'Muere el primero: que sea el primer jugador en morir de toda la partida.', dm: 'Daño: el daño total que hace a campeones en la partida. Escribe un número, por ejemplo 20000.', ftt: 'Primera torre (equipo): qué equipo destruye la primera torre de la partida.', ftp: 'Primera torre (jugador): que sea él quien destruya la primera torre.', fdt: 'Primer dragón (jungla): qué equipo, y por tanto qué jungla, mata el primer dragón.', fdp: 'Primer dragón (jugador): que sea él quien mate el primer dragón.', rec: 'Batir un récord: eliges un récord, un jugador y un plazo. Ganas si ese jugador lo supera dentro del plazo (empatar no vale).', fhp: 'Larvas o heraldo: que sea él quien mate las primeras larvas del vacío o el primer heraldo.' };
 const PRIOR = { fb: .1, fd: .1, ftp: .1, fdp: .1, fhp: .1 };
 let PTS = 100, PTS_LIGA = 300, PTS_LIGA_PARCIAL = 100, INICIAL = 1000, BONUS_VICTORIA = 100, PENAL = 60;
 const SVG = d => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
@@ -240,7 +240,9 @@ function desdeMs() {
   if (periodo === 'mes') return Date.now() - 30 * 864e5;
   return 0;
 }
-function prepara() { const ex = CFG.excluidas || []; ELEG = Object.entries(data.matches).filter(([id, m]) => !m.r && data.colas.includes(m.q) && !ex.includes(id)).map(([, m]) => m).sort((a, b) => a.t - b.t); }
+let _rc = null;
+const recCache = () => (_rc && _rc.n === ELEG.length) ? _rc.v : (_rc = { n: ELEG.length, v: calcRecords() }).v;
+function prepara() { _rc = null; const ex = CFG.excluidas || []; ELEG = Object.entries(data.matches).filter(([id, m]) => !m.r && data.colas.includes(m.q) && !ex.includes(id)).map(([, m]) => m).sort((a, b) => a.t - b.t); }
 const MINP = () => CFG.minPart ?? 3;
 function agg(a, b) {
   const S = {};
@@ -458,11 +460,12 @@ function filaPartida(m, id) {
   return r;
 }
 
-function calcRecords() {
+function calcRecords(hasta) {
   const R = {}, ev = [], cur = {}, dia = {};
   const T = { md: ['Más muertes en una partida', v => v + ' muertes'], mk: ['Más asesinatos en una partida', v => v + ' asesinatos'], ma: ['Más asistencias en una partida', v => v + ' asistencias'], dmg: ['Más daño en una partida', v => v.toLocaleString('es-ES') + ' de daño'], kda: ['Mejor KDA en una partida', v => v.toFixed(2) + ':1'], cs: ['Más minions en una partida', v => v + ' minions'], csm: ['Más minions por minuto', v => v.toFixed(1) + ' por minuto'], vis: ['Más puntuación de visión', v => v + ' puntos'], gold: ['Más oro en una partida', v => v.toLocaleString('es-ES') + ' de oro'], cw: ['Más guardianes de control', v => v + ' guardianes'], tor: ['Más torretas e inhibidores', v => v + ' estructuras'], lar: ['Partida más larga', v => fmtT(v)], cor: ['Partida más corta', v => fmtT(v), true], fk: ['Primera kill más rápida', v => fmtT(v), true], fkl: ['Primera kill más tardía', v => fmtT(v)], ws: ['Mayor racha de victorias', v => v + ' seguidas'], ls: ['Mayor racha de derrotas', v => v + ' seguidas'], dia: ['Más partidas en un día', v => v + ' partidas'] };
   const rec = (k, v, id, m) => { if (v == null || !isFinite(v)) return; const b = R[k]; if (b && !(T[k][2] ? v < b.v : v > b.v)) return; if (b) ev.push({ k, de: b, a: { v, id, m } }); R[k] = { v, id, m }; };
   for (const m of ELEG) {
+    if (hasta && m.t >= hasta) break;
     const dur = m.s ? (m.t - m.s) / 1000 : null, primero = Object.keys(m.p)[0];
     if (dur && dur > 0) { rec('lar', dur, primero, m); rec('cor', dur, primero, m); }
     for (const id in m.p) {
@@ -582,7 +585,15 @@ function evalu(b, m, id) {
   }
   return null;
 }
+function cuotaRec(b) {
+  const t0 = Date.parse(b.creada), dias = Number(b.linea) || 7, evk = calcRecords(t0).ev.filter(e => e.k === b.dir);
+  const datos = Math.max(7, ELEG.length ? (t0 - ELEG[0].t) / 864e5 : 7), lam = (evk.length + 0.5) / datos;
+  const n = data.jugadores.length || 1, ex = evk.filter(e => e.a.id === b.jugador).length, share = (ex + 0.3) / (evk.length + 0.3 * n);
+  const p = Math.min(.95, Math.max(.0005, 1 - Math.exp(-lam * share * dias))), cm = (CFG.apu || {}).cuotaMax || 0, cu = Math.max(1.05, Math.round(0.9 / p * 20) / 20);
+  return cm ? Math.min(cm, cu) : cu;
+}
 function cuota(b) {
+  if (b.tipo === 'rec') return cuotaRec(b);
   const pr = PRIOR[b.tipo] ?? .5, t0 = Date.parse(b.creada), E = ELEG.filter(m => m.t < t0);
   let c = 0, n = 0;
   for (const m of E.slice(-300)) for (const id in m.p) { const r = evalu(b, m, id); if (r !== null) { n++; if (r) c++; } }
@@ -595,6 +606,7 @@ function cuota(b) {
 }
 function resolver(b) {
   const t0 = Date.parse(b.creada), c = cuota(b), viejo = Date.now() - t0 > ((CFG.apu || {}).dias || 7) * 864e5;
+  if (b.tipo === 'rec') { const fin = t0 + (Number(b.linea) || 7) * 864e5, hit = recCache().ev.find(e => e.k === b.dir && e.a.id === b.jugador && (e.a.m.s || e.a.m.t) > t0 && (e.a.m.s || e.a.m.t) <= fin); return { c, est: hit ? 'ganada' : Date.now() > fin + 2 * 36e5 ? 'perdida' : 'abierta' }; }
   const m = ELEG.find(m => b.jugador in m.p && (m.s || m.t) > t0);
   const r = m ? evalu(b, m, b.jugador) : null;
   if (r === null) return { c, est: viejo ? 'anulada' : 'abierta' };
@@ -615,7 +627,7 @@ function cuenta(votante, mes) {
 }
 function desc(b) {
   const n = nombre(b.jugador), mi = b.dir === 'mi';
-  const T = { win: n + ' gana', lose: n + ' pierde', fb: n + ' hace la primera sangre', fd: n + ' muere el primero', ftp: n + ' tira la primera torre', fdp: n + ' mata el primer dragón', fhp: n + ' hace las primeras larvas o el heraldo', ftt: (mi ? 'El equipo de ' : 'El equipo rival de ') + n + ' tira la primera torre', fdt: (mi ? 'La jungla del equipo de ' : 'La jungla rival de ') + n + ' hace el primer dragón' };
+  const T = { win: n + ' gana', rec: n + ' bate el récord «' + ((RECS.find(x => x[0] === b.dir) || [])[1] || b.dir) + '» en ' + Number(b.linea) + (Number(b.linea) === 1 ? ' día' : ' días'), lose: n + ' pierde', fb: n + ' hace la primera sangre', fd: n + ' muere el primero', ftp: n + ' tira la primera torre', fdp: n + ' mata el primer dragón', fhp: n + ' hace las primeras larvas o el heraldo', ftt: (mi ? 'El equipo de ' : 'El equipo rival de ') + n + ' tira la primera torre', fdt: (mi ? 'La jungla del equipo de ' : 'La jungla rival de ') + n + ' hace el primer dragón' };
   if (T[b.tipo]) return T[b.tipo];
   return n + ': ' + (b.dir === 'mas' ? 'más de ' : 'menos de ') + Number(b.linea).toLocaleString('es-ES') + ' ' + { k: 'asesinatos', a: 'asistencias', d: 'muertes', dm: 'de daño' }[b.tipo];
 }
@@ -659,9 +671,9 @@ function tabApostar(box) {
   if (CFG.apu && CFG.apu.on === false) { const b = el('div', 'box'); b.appendChild(el('p', 'muted', 'Las apuestas están cerradas ahora mismo.')); box.appendChild(b); return; }
   const live = new Set(data.live || []), f = el('div', 'box form');
   f.appendChild(el('h2', '', '1. Elige jugador'));
-  f.appendChild(chips(data.jugadores.map(j => [j.id, nombre(j.id), j.id === yo ? 'eres tú' : live.has(j.id) ? 'en partida' : '']), sel.jugador, k => { sel.jugador = k; renderApuestas(); }));
+  f.appendChild(chips(data.jugadores.map(j => [j.id, nombre(j.id), j.id === yo ? 'eres tú' : live.has(j.id) && sel.tipo !== 'rec' ? 'en partida' : '']), sel.jugador, k => { sel.jugador = k; renderApuestas(); }));
   f.appendChild(el('h2', '', '2. ¿Qué apuestas sobre su siguiente partida?'));
-  f.appendChild(chips(TIPOS.filter(t => !(CFG.tiposOff || []).includes(t[0])), sel.tipo, k => { sel.tipo = k; sel.dir = TEAM.includes(k) ? 'mi' : 'mas'; if (k === 'dm' && sel.linea < 1000) sel.linea = 20000; if (STATLINE.includes(k) && k !== 'dm' && sel.linea > 99) sel.linea = 3; renderApuestas(); }));
+  f.appendChild(chips(TIPOS.filter(t => !(CFG.tiposOff || []).includes(t[0])), sel.tipo, k => { sel.tipo = k; sel.dir = TEAM.includes(k) ? 'mi' : 'mas'; if (k === 'dm' && sel.linea < 1000) sel.linea = 20000; if (STATLINE.includes(k) && k !== 'dm' && sel.linea > 99) sel.linea = 3; if (k === 'rec') { const { R, T } = recCache(); sel.dir = Object.keys(T).find(x => R[x] && !(CFG.recordsOff || []).includes(x)) || 'md'; sel.linea = 7; } renderApuestas(); }));
   if (AYUDA[sel.tipo]) f.appendChild(el('p', 'muted', AYUDA[sel.tipo]));
   const prev = el('p', 'muted'), btn = el('button', 'go', 'Apostar'), msg = el('p', 'muted');
   const act = () => {
@@ -674,6 +686,12 @@ function tabApostar(box) {
     msg.textContent = !yo ? 'Elige quién eres arriba y pulsa Entrar.' : sel.jugador === yo ? 'No puedes apostar por ti mismo.' : sel.ficha > d ? 'No tienes tantas fichas disponibles.' : fmax && sel.ficha > fmax ? 'Máximo ' + fmax + ' fichas por apuesta.' : '';
   };
   if (TEAM.includes(sel.tipo)) f.appendChild(chips(sel.tipo === 'fdt' ? [['mi', 'La jungla de su equipo'], ['rival', 'La jungla rival']] : [['mi', 'Su equipo'], ['rival', 'El equipo rival']], sel.dir, k => { sel.dir = k; renderApuestas(); }));
+  if (sel.tipo === 'rec') {
+    const { R, T } = recCache(), ks = Object.keys(T).filter(k => R[k] && !(CFG.recordsOff || []).includes(k));
+    const lr = el('label', '', 'Récord'), sr = el('select'); ks.forEach(k => sr.appendChild(new Option(T[k][0], k))); sr.value = sel.dir; sr.onchange = () => { sel.dir = sr.value; renderApuestas(); }; lr.appendChild(sr); f.appendChild(lr);
+    if (R[sel.dir]) f.appendChild(el('p', 'muted', 'Récord actual: ' + T[sel.dir][1](R[sel.dir].v) + ', de ' + nombre(R[sel.dir].id) + '. Para batirlo hay que superarlo (empatar no vale).'));
+    f.appendChild(el('p', 'muted', '¿En cuántos días?')); f.appendChild(chips([[1, '1 día'], [3, '3 días'], [7, '7 días'], [14, '14 días'], [30, '30 días']], sel.linea, k => { sel.linea = k; renderApuestas(); }));
+  }
   if (STATLINE.includes(sel.tipo)) {
     f.appendChild(chips([['mas', 'Más de'], ['menos', 'Menos de']], sel.dir, k => { sel.dir = k; renderApuestas(); }));
     const dm = sel.tipo === 'dm', l = el('label', '', dm ? 'Cuánto daño (X)' : 'Cuántos (X)'), i = el('input'); i.type = 'number'; i.min = 0; i.max = dm ? 500000 : 99; i.step = dm ? 1000 : 1; i.value = sel.linea; i.oninput = () => { sel.linea = Number(i.value); act(); }; l.appendChild(i); f.appendChild(l);
@@ -687,11 +705,11 @@ function tabApostar(box) {
   btn.onclick = async () => {
     if (!/^\d{4}$/.test(pinV)) { msg.textContent = 'Escribe tu código de 4 cifras arriba y pulsa Entrar.'; return; }
     if (sel.jugador === yo) { msg.textContent = 'No puedes apostar por ti mismo.'; return; }
-    if ((data.live || []).includes(sel.jugador)) { msg.textContent = 'Ese jugador está en partida. Espera a que termine.'; return; }
+    if (sel.tipo !== 'rec' && (data.live || []).includes(sel.jugador)) { msg.textContent = 'Ese jugador está en partida. Espera a que termine.'; return; }
     btn.disabled = true; msg.textContent = 'Guardando…';
     try {
-      const sl = STATLINE.includes(sel.tipo), tm = TEAM.includes(sel.tipo);
-      const r = await fetch(SB_URL + '/rest/v1/rpc/apostar_vivo', { method: 'POST', headers: { ...cab(), 'Content-Type': 'application/json' }, body: JSON.stringify({ p_votante: yo, p_pin: pinV, p_jugador: sel.jugador, p_tipo: sel.tipo, p_dir: sl || tm ? sel.dir : null, p_linea: sl ? sel.linea : null, p_ficha: sel.ficha }) });
+      const sl = STATLINE.includes(sel.tipo), tm = TEAM.includes(sel.tipo), rc = sel.tipo === 'rec';
+      const r = await fetch(SB_URL + '/rest/v1/rpc/apostar_vivo', { method: 'POST', headers: { ...cab(), 'Content-Type': 'application/json' }, body: JSON.stringify({ p_votante: yo, p_pin: pinV, p_jugador: sel.jugador, p_tipo: sel.tipo, p_dir: sl || tm || rc ? sel.dir : null, p_linea: sl || rc ? sel.linea : null, p_ficha: sel.ficha }) });
       if (!r.ok) throw 0;
       const res = await r.json();
       if (res === 'ok') { filas = null; sub = 'mis'; renderApuestas(); return; }
@@ -778,7 +796,7 @@ function tabGuia(box) {
   const T = [
     ['Fichas', 'Cada mes empiezas con ' + INICIAL + ' fichas. Las usas para apostar sobre la siguiente partida de cualquier jugador. Además, cada vez que ganas una partida de LoL se suman ' + BONUS_VICTORIA + ' fichas a tu saldo, y cada vez que pierdes una se restan ' + PENAL + '.'],
     ['Cómo se apuesta', 'Elige quién eres y escribe tu código de 4 cifras (te lo da el organizador). En Apostar elige un jugador, qué ocurrirá en su siguiente partida y cuántas fichas juegas. Antes de confirmar ves la cuota.'],
-    ['Qué se puede apostar', 'Que gane o pierda; que haga más o menos de X asesinatos, asistencias o muertes; que haga más o menos de X de daño; que haga la primera sangre o muera el primero; qué equipo o qué jugador tira la primera torre; qué jungla o qué jugador mata el primer dragón; y quién hace las primeras larvas o el heraldo. No puedes apostar por ti mismo.'],
+    ['Qué se puede apostar', 'Que gane o pierda; que haga más o menos de X asesinatos, asistencias o muertes; que haga más o menos de X de daño; que haga la primera sangre o muera el primero; qué equipo o qué jugador tira la primera torre; qué jungla o qué jugador mata el primer dragón; y quién hace las primeras larvas o el heraldo. También puedes apostar a que un jugador bate un récord concreto de la pestaña Récords en un plazo de 1 a 30 días. No puedes apostar por ti mismo.'],
     ['Cuotas', 'Cuanto más difícil sea lo que apuestas, más alta es la cuota. Se calculan con las últimas partidas del jugador. Si aciertas, recibes lo apostado multiplicado por la cuota; si fallas, pierdes lo apostado. No hay tope de cuota.'],
     ['Cuándo cuenta', 'La apuesta cuenta para la primera partida que empiece después de apostar. No se puede apostar por alguien que está en partida. Si el jugador no juega en 7 días, se te devuelven las fichas.'],
     ['Predicciones semanales', 'Cada semana (empieza el domingo a las 00:00) rellenas 7 predicciones: quién gana más partidas, pierde más, muere más veces, asesina más, jugará más y tendrá más asistencias, y quién sube o baja de liga. Solo se puede una vez y hay hasta 72 horas desde el inicio de la semana.'],
