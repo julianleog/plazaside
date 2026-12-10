@@ -41,7 +41,10 @@ jobs:
           git add data.json || true
           if ! git diff --cached --quiet; then git commit -m "Actualizar datos" && git pull --rebase origin main && git push; fi
       - name: Preparar web
-        run: mkdir _site && cp index.html data.json _site/
+        run: |
+          mkdir _site
+          cp index.html data.json _site/
+          cp manifest.webmanifest *.png banner.jpg _site/ 2>/dev/null || true
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
