@@ -2,6 +2,11 @@ import fs from 'node:fs';
 const KEY = process.env.RIOT_API_KEY;
 if (!KEY) { console.error('Falta el secreto RIOT_API_KEY'); process.exit(1); }
 const cfg = JSON.parse(fs.readFileSync('config.json', 'utf8'));
+const SBU = 'https://dqpsboabkoxkypbphskz.supabase.co', SBK = 'sb_publishable_qzKLNZuZv_oX5-J4JoVW6w_HA0_SrIb', remoto = {};
+try { const r = await fetch(SBU + '/rest/v1/config?select=*', { headers: { apikey: SBK } }); if (r.ok) for (const x of await r.json()) remoto[x.clave] = x.valor; } catch {}
+if (Array.isArray(remoto.jugadores) && remoto.jugadores.length) cfg.jugadores = remoto.jugadores;
+if (Array.isArray(remoto.colas) && remoto.colas.length) cfg.colas = remoto.colas;
+if (remoto.discord) cfg.discord = { ...(cfg.discord || {}), ...remoto.discord };
 let old = {};
 try { old = JSON.parse(fs.readFileSync('data.json', 'utf8')); } catch {}
 const matches = old.v === 2 ? old.matches || {} : {};
@@ -16,7 +21,7 @@ const ren = o => { if (o) for (const [a, b] of Object.entries(REN)) if (a in o) 
 for (const m of Object.values(matches)) { ren(m.p); ren(m.x); ren(m.f); }
 ren(ranks); ren(rangos); for (const k in base) ren(base[k]); for (const k in baseDiv) ren(baseDiv[k]);
 
-const ANCLA = Date.parse('2026-12-06T00:00:00+01:00'), CICLO = 604800000;
+const ANCLA = remoto.ancla ?? Date.parse('2026-12-06T00:00:00+01:00'), CICLO = 604800000;
 const nom = id => id.slice(0, id.lastIndexOf('#'));
 const fmt = ms => new Date(ms).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', timeZone: 'Europe/Madrid' });
 async function discord(body) {
@@ -160,9 +165,9 @@ for (const [mid, m] of Object.entries(matches)) {
   if (tl % 30 === 0) save(old.live || [], notFound);
 }
 
-console.log('Versión v9 · detalles extra:', ex, '· timelines:', tl);
+console.log('Versión v10 · detalles extra:', ex, '· timelines:', tl);
 const rangosAntes = JSON.parse(JSON.stringify(rangos));
-const mes = 'C' + Math.floor((Date.now() - Date.parse('2026-12-06T00:00:00+01:00')) / 604800000);
+const mes = 'C' + Math.floor((Date.now() - ANCLA) / 604800000);
 for (const [id, puuid] of Object.entries(puuids)) {
   try {
     const e = await api(cfg.region, `/lol/league/v4/entries/by-puuid/${puuid}`);

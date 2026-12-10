@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B0F1A">
 <title>PlazaSide LOL</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PlazaSide">
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Inter,system-ui,sans-serif;color:#EEF1F7;padding:40px 20px;background:radial-gradient(900px 520px at 8% -8%,#3A1F6A66,transparent),radial-gradient(800px 500px at 100% 0%,#E8B64C22,transparent),#0B0F1A;background-attachment:fixed}
@@ -124,6 +130,14 @@ dialog.wide{width:min(980px,calc(100% - 24px))}
 .heat{display:flex;gap:4px;flex-wrap:wrap}.heat i{width:22px;height:22px;border-radius:5px;background:#26304F;display:block}
 .sub2{font-size:15px;font-weight:700;margin:6px 0 0}
 .fila,.cc,.crow{cursor:pointer}
+.brand{display:flex;align-items:center;gap:14px}
+.logo{width:56px;height:56px;border-radius:16px;object-fit:cover;border:1px solid #2A3350;flex:none}
+.banner{width:100%;max-height:380px;object-fit:cover;object-position:center 22%;border-radius:22px;border:1px solid #2A3350;display:block;box-shadow:0 0 40px #3A1F6A44}
+.adm label.chk{display:flex;gap:10px;align-items:center;min-height:36px;font-size:14px;color:#C4CBDB}
+.adm input[type=checkbox]{min-height:auto;width:20px;height:20px;accent-color:#E8B64C;padding:0}
+.adm .rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.adm .pl .chips{gap:6px}
+.adm img.prev{max-width:240px;border-radius:12px;border:1px solid #2A3350}
 @media(max-width:820px){.main{grid-template-columns:1fr}.hero{grid-template-columns:1fr}}
 @media(max-width:640px){
   body{padding:20px 14px calc(96px + env(safe-area-inset-bottom))}
@@ -156,10 +170,11 @@ dialog.wide{width:min(980px,calc(100% - 24px))}
 <body>
 <div class="wrap">
   <div class="top">
-    <div><h1>PlazaSide LOL</h1><p class="muted" id="estado" style="margin-top:6px">Cargando…</p></div>
+    <div class="brand"><img class="logo" src="favicon.png" alt=""><div><h1 id="h1">PlazaSide LOL</h1><p class="muted" id="estado" style="margin-top:6px">Cargando…</p></div></div>
     <div class="seg" id="nav"></div>
   </div>
   <div class="sec" id="vRanking">
+    <img id="banner" class="banner" src="banner.jpg" alt="Foto del grupo">
     <div class="hero" id="hero"></div>
     <p class="muted" id="heroPie"></p>
     <div class="seg" id="sub"></div>
@@ -176,13 +191,15 @@ dialog.wide{width:min(980px,calc(100% - 24px))}
   </div>
   <div class="sec" id="vApuestas" style="display:none"></div>
   <div class="sec" id="vRec" style="display:none"></div>
+  <div class="sec" id="vAdmin" style="display:none"></div>
   <div class="sec" id="vClas" style="display:none"></div>
-  <p class="legal">PlazaSide LOL no está respaldado por Riot Games y no refleja las opiniones de Riot Games ni de nadie involucrado oficialmente en la producción o gestión de las propiedades de Riot Games. Riot Games y todas las propiedades asociadas son marcas comerciales o marcas registradas de Riot Games, Inc.</p>
+  <p class="legal">PlazaSide LOL no está respaldado por Riot Games y no refleja las opiniones de Riot Games ni de nadie involucrado oficialmente en la producción o gestión de las propiedades de Riot Games. Riot Games y todas las propiedades asociadas son marcas comerciales o marcas registradas de Riot Games, Inc. <a href="#" id="adminLink" style="color:#9AA4B8">Administrar</a></p>
 </div>
 <dialog id="perfil" class="wide"></dialog>
 <script>
 const SB_URL = 'https://dqpsboabkoxkypbphskz.supabase.co', SB_KEY = 'sb_publishable_qzKLNZuZv_oX5-J4JoVW6w_HA0_SrIb';
-const ANCLA = Date.parse('2026-12-06T00:00:00+01:00'), CICLO_MS = 7 * 864e5, PLAZO_MS = 72 * 36e5;
+let ANCLA = Date.parse('2026-12-06T00:00:00+01:00'), REINICIO = ANCLA, PLAZO_MS = 72 * 36e5;
+const CICLO_MS = 7 * 864e5;
 const cab = () => { const h = { apikey: SB_KEY }; if (SB_KEY.startsWith('eyJ')) h.Authorization = 'Bearer ' + SB_KEY; return h; };
 const PERIODOS = { hoy: 'Hoy', semana: 'Semana', mes: 'Mes', todo: 'Todo' };
 const LIGAS = { IRON: 'Hierro', BRONZE: 'Bronce', SILVER: 'Plata', GOLD: 'Oro', PLATINUM: 'Platino', EMERALD: 'Esmeralda', DIAMOND: 'Diamante', MASTER: 'Maestro', GRANDMASTER: 'Gran Maestro', CHALLENGER: 'Aspirante' };
@@ -193,7 +210,7 @@ const TIPOS = [['win', 'Gana'], ['lose', 'Pierde'], ['k', 'Asesinatos'], ['a', '
 const STATLINE = ['k', 'a', 'd', 'dm'], TEAM = ['ftt', 'fdt'];
 const AYUDA = { fb: 'Primera sangre: que consiga el primer asesinato de toda la partida.', fd: 'Muere el primero: que sea el primer jugador en morir de toda la partida.', dm: 'Daño: el daño total que hace a campeones en la partida. Escribe un número, por ejemplo 20000.', ftt: 'Primera torre (equipo): qué equipo destruye la primera torre de la partida.', ftp: 'Primera torre (jugador): que sea él quien destruya la primera torre.', fdt: 'Primer dragón (jungla): qué equipo, y por tanto qué jungla, mata el primer dragón.', fdp: 'Primer dragón (jugador): que sea él quien mate el primer dragón.', fhp: 'Larvas o heraldo: que sea él quien mate las primeras larvas del vacío o el primer heraldo.' };
 const PRIOR = { fb: .1, fd: .1, ftp: .1, fdp: .1, fhp: .1 };
-const PTS = 100, PTS_LIGA = 300, PTS_LIGA_PARCIAL = 100, INICIAL = 1000, BONUS_VICTORIA = 100, PENAL = 60;
+let PTS = 100, PTS_LIGA = 300, PTS_LIGA_PARCIAL = 100, INICIAL = 1000, BONUS_VICTORIA = 100, PENAL = 60;
 const SVG = d => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
 const ICONOS = { ranking: SVG('<path d="M6 20V11M12 20V4M18 20v-6"/>'), apuestas: SVG('<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>'), clas: SVG('<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/>'), rec: SVG('<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>') };
 let data = null, periodo = 'mes', vista = 'ranking', sub = 'apostar', filas = null, vivas = [], resultados = [], ELEG = [], borrador = {}, perfilId = null;
@@ -283,8 +300,9 @@ function render() {
   document.getElementById('vApuestas').style.display = vista === 'apuestas' ? '' : 'none';
   document.getElementById('vClas').style.display = vista === 'clas' ? '' : 'none';
   document.getElementById('vRec').style.display = vista === 'rec' ? '' : 'none';
+  document.getElementById('vAdmin').style.display = vista === 'admin' ? '' : 'none';
   if (!data) return;
-  if (vista === 'ranking') renderRanking(); else if (vista === 'apuestas') renderApuestas(); else if (vista === 'rec') renderRecords(); else renderClas();
+  if (vista === 'ranking') renderRanking(); else if (vista === 'apuestas') renderApuestas(); else if (vista === 'rec') renderRecords(); else if (vista === 'admin') renderAdmin(); else renderClas();
   if (document.getElementById('perfil').open) renderPerfil();
 }
 
@@ -353,36 +371,36 @@ function renderCuri() {
   const top = (f, v, t, asc) => { const L = ids.filter(i => f(A[i])).sort((a, b) => (asc ? 1 : -1) * (v(A[a]) - v(A[b])) || A[b].g - A[a].g); return L.length ? [L[0], t(A[L[0]])] : null; };
   const g = s => s.g >= M, gf = s => s.gf >= M, gx = s => s.gx >= M, kda = s => (s.k + s.a) / Math.max(s.d, 1);
   const D = [
-    ['Suele hacer la primera sangre', top(s => gf(s) && s.sb > 0, s => s.sb / s.gf, s => s.sb + ' de ' + s.gf + ' partidas')],
-    ['Suele morir el primero', top(s => gf(s) && s.pm > 0, s => s.pm / s.gf, s => s.pm + ' de ' + s.gf + ' partidas')],
-    ['Imparable: mejor racha de victorias', top(s => s.ws > 0, s => s.ws, s => s.ws + ' victorias seguidas')],
-    ['El gafado: peor racha de derrotas', top(s => s.ls > 0, s => s.ls, s => s.ls + ' derrotas seguidas')],
-    ['El carry: mejor KDA', top(g, kda, s => 'KDA ' + kda(s).toFixed(2))],
-    ['El regalador: peor KDA', top(g, kda, s => 'KDA ' + kda(s).toFixed(2), true)],
-    ['El kamikaze: más muertes por partida', top(g, s => s.d / s.g, s => fmtN(s.d / s.g) + ' muertes por partida')],
-    ['El adicto: más partidas jugadas', top(s => s.g > 0, s => s.g, s => s.g + ' partidas')],
-    ['El que más tarda en su primera kill', top(s => s.tk >= M, s => s.sum / s.tk, s => 'media de ' + fmtT(s.sum / s.tk))],
-    ['Gatillo rápido: primera kill más temprana', top(s => s.tk >= M, s => s.sum / s.tk, s => 'media de ' + fmtT(s.sum / s.tk), true)],
-    ['Rey de la visión: más guardianes', top(gx, s => s.cw / s.gx, s => fmtN(s.cw / s.gx) + ' por partida')],
-    ['El ciego: menos guardianes de visión', top(gx, s => s.cw / s.gx, s => fmtN(s.cw / s.gx) + ' por partida', true)],
-    ['Máquina de daño por partida', top(gx, s => s.dmg / s.gx, s => Math.round(s.dmg / s.gx).toLocaleString('es-ES') + ' de daño')],
-    ['Destructor de torretas e inhibidores', top(gx, s => (s.tur + s.inh) / s.gx, s => fmtN(s.tur / s.gx) + ' torretas · ' + fmtN(s.inh / s.gx) + ' inhibidores')],
-    ['El granjero: más minions por partida', top(gx, s => s.cs / s.gx, s => fmtN(s.cs / s.gx) + ' de media')],
-    ['El comodín: más campeones diferentes', top(gx, s => s.ch.size, s => s.ch.size + ' campeones en ' + s.gx + ' partidas')],
-    ['El one-trick: menos campeones distintos', top(s => s.gx >= 5, s => s.ch.size / s.gx, s => s.ch.size + ' campeones en ' + s.gx + ' partidas', true)],
-    ['Récord de asesinatos en una partida', top(s => s.mk > 0, s => s.mk, s => s.mk + ' asesinatos')],
-    ['La partida más negra: más muertes', top(s => s.md > 0, s => s.md, s => s.md + ' muertes en una partida')],
-    ['Récord de asistencias en una partida', top(s => s.ma > 0, s => s.ma, s => s.ma + ' asistencias')],
-    ['Récord de daño en una partida', top(s => s.mdmg > 0, s => s.mdmg, s => s.mdmg.toLocaleString('es-ES') + ' de daño')],
-    ['El intocable: partidas sin morir', top(s => s.zd > 0, s => s.zd, s => s.zd + ' partidas con 0 muertes')],
-    ['El pacifista: menos asesinatos', top(g, s => s.k / s.g, s => fmtN(s.k / s.g) + ' por partida', true)],
-    ['El búho nocturno: partidas de 0 a 6 h', top(s => s.noche > 0, s => s.noche, s => s.noche + ' partidas de madrugada')],
+    ['sb', 'Suele hacer la primera sangre', top(s => gf(s) && s.sb > 0, s => s.sb / s.gf, s => s.sb + ' de ' + s.gf + ' partidas')],
+    ['pm', 'Suele morir el primero', top(s => gf(s) && s.pm > 0, s => s.pm / s.gf, s => s.pm + ' de ' + s.gf + ' partidas')],
+    ['ws', 'Imparable: mejor racha de victorias', top(s => s.ws > 0, s => s.ws, s => s.ws + ' victorias seguidas')],
+    ['ls', 'El gafado: peor racha de derrotas', top(s => s.ls > 0, s => s.ls, s => s.ls + ' derrotas seguidas')],
+    ['kda', 'El carry: mejor KDA', top(g, kda, s => 'KDA ' + kda(s).toFixed(2))],
+    ['kdaw', 'El regalador: peor KDA', top(g, kda, s => 'KDA ' + kda(s).toFixed(2), true)],
+    ['kam', 'El kamikaze: más muertes por partida', top(g, s => s.d / s.g, s => fmtN(s.d / s.g) + ' muertes por partida')],
+    ['adi', 'El adicto: más partidas jugadas', top(s => s.g > 0, s => s.g, s => s.g + ' partidas')],
+    ['tk', 'El que más tarda en su primera kill', top(s => s.tk >= M, s => s.sum / s.tk, s => 'media de ' + fmtT(s.sum / s.tk))],
+    ['tkf', 'Gatillo rápido: primera kill más temprana', top(s => s.tk >= M, s => s.sum / s.tk, s => 'media de ' + fmtT(s.sum / s.tk), true)],
+    ['vis', 'Rey de la visión: más guardianes', top(gx, s => s.cw / s.gx, s => fmtN(s.cw / s.gx) + ' por partida')],
+    ['cie', 'El ciego: menos guardianes de visión', top(gx, s => s.cw / s.gx, s => fmtN(s.cw / s.gx) + ' por partida', true)],
+    ['dmg', 'Máquina de daño por partida', top(gx, s => s.dmg / s.gx, s => Math.round(s.dmg / s.gx).toLocaleString('es-ES') + ' de daño')],
+    ['tor', 'Destructor de torretas e inhibidores', top(gx, s => (s.tur + s.inh) / s.gx, s => fmtN(s.tur / s.gx) + ' torretas · ' + fmtN(s.inh / s.gx) + ' inhibidores')],
+    ['cs', 'El granjero: más minions por partida', top(gx, s => s.cs / s.gx, s => fmtN(s.cs / s.gx) + ' de media')],
+    ['cam', 'El comodín: más campeones diferentes', top(gx, s => s.ch.size, s => s.ch.size + ' campeones en ' + s.gx + ' partidas')],
+    ['one', 'El one-trick: menos campeones distintos', top(s => s.gx >= 5, s => s.ch.size / s.gx, s => s.ch.size + ' campeones en ' + s.gx + ' partidas', true)],
+    ['rk', 'Récord de asesinatos en una partida', top(s => s.mk > 0, s => s.mk, s => s.mk + ' asesinatos')],
+    ['rd', 'La partida más negra: más muertes', top(s => s.md > 0, s => s.md, s => s.md + ' muertes en una partida')],
+    ['ra', 'Récord de asistencias en una partida', top(s => s.ma > 0, s => s.ma, s => s.ma + ' asistencias')],
+    ['rdm', 'Récord de daño en una partida', top(s => s.mdmg > 0, s => s.mdmg, s => s.mdmg.toLocaleString('es-ES') + ' de daño')],
+    ['int', 'El intocable: partidas sin morir', top(s => s.zd > 0, s => s.zd, s => s.zd + ' partidas con 0 muertes')],
+    ['pac', 'El pacifista: menos asesinatos', top(g, s => s.k / s.g, s => fmtN(s.k / s.g) + ' por partida', true)],
+    ['buho', 'El búho nocturno: partidas de 0 a 6 h', top(s => s.noche > 0, s => s.noche, s => s.noche + ' partidas de madrugada')],
   ];
   const PAL = ['#F0869A', '#E8B64C', '#7DB1FF', '#3DD6A3', '#C98BFF', '#4FD1C5'];
-  const carta = ([t, r], i) => { const d = el('div', 'cc'); d.style.setProperty('--c', PAL[i % 6]); d.appendChild(el('b', '', t)); d.appendChild(el('div', 'n1', r ? nombre(r[0]) : 'Sin datos aún')); if (r) { d.appendChild(el('small', '', r[1])); d.onclick = () => abrirPerfil(r[0]); } return d; };
-  const g1 = el('div', 'cgrid'); D.slice(0, 8).forEach((x, i) => g1.appendChild(carta(x, i))); c.appendChild(g1);
-  const mas = el('details', 'mas'); mas.appendChild(el('summary', '', 'Ver las ' + (D.length - 8) + ' curiosidades restantes'));
-  const g2 = el('div', 'cgrid'); D.slice(8).forEach((x, i) => g2.appendChild(carta(x, i + 8))); mas.appendChild(g2); c.appendChild(mas);
+  const carta = ([k0, t, r], i) => { const d = el('div', 'cc'); d.style.setProperty('--c', PAL[i % 6]); d.appendChild(el('b', '', t)); d.appendChild(el('div', 'n1', r ? nombre(r[0]) : 'Sin datos aún')); if (r) { d.appendChild(el('small', '', r[1])); d.onclick = () => abrirPerfil(r[0]); } return d; };
+  const DV = D.filter(x => !(CFG.curiosOff || []).includes(x[0])); const g1 = el('div', 'cgrid'); DV.slice(0, 8).forEach((x, i) => g1.appendChild(carta(x, i))); c.appendChild(g1);
+  const mas = el('details', 'mas'); mas.appendChild(el('summary', '', 'Ver las ' + (DV.length - 8) + ' curiosidades restantes'));
+  const g2 = el('div', 'cgrid'); DV.slice(8).forEach((x, i) => g2.appendChild(carta(x, i + 8))); mas.appendChild(g2); if (DV.length > 8) c.appendChild(mas);
   let tot = 0, an = 0, ax = 0; const a0 = desdeMs();
   for (const m of ELEG) if (m.t >= a0) { tot++; if (m.f) an++; if (m.x) ax++; }
   c.appendChild(el('p', 'muted', (an < tot || ax < tot ? 'Analizadas ' + Math.min(an, ax) + ' de ' + tot + ' partidas (se van completando solas). ' : 'Basado en ' + tot + ' partidas. ') + 'Hacen falta 3 partidas para salir en una curiosidad.')).style.marginTop = '12px';
@@ -464,6 +482,7 @@ function renderRecords() {
   box.appendChild(el('p', 'muted', 'Cada récord se mantiene hasta que alguien lo supera. Cuentan todas las partidas guardadas desde el ' + new Date(data.desde).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' }) + '. Pulsa un récord para ver el perfil de quien lo tiene.'));
   const g = el('div', 'cgrid'); let i = 0;
   for (const k in T) {
+    if ((CFG.recordsOff || []).includes(k)) continue;
     const b = R[k], c = el('div', 'cc'); c.style.setProperty('--c', PAL[i++ % 6]); c.appendChild(el('b', '', T[k][0]));
     if (!b) { c.appendChild(el('div', 'n1', 'Sin récord aún')); g.appendChild(c); continue; }
     c.appendChild(el('div', 'n1', T[k][1](b.v)));
@@ -474,7 +493,7 @@ function renderRecords() {
   box.appendChild(g);
   const h = el('div', 'box'); h.appendChild(el('h2', 'sech', 'Últimos récords batidos'));
   if (!ev.length) h.appendChild(el('p', 'muted', 'Todavía nadie ha batido ningún récord. El primero que lo haga saldrá aquí.'));
-  ev.slice(-10).reverse().forEach(e => { const p = el('div', 'pl'); p.append(el('span', '', T[e.k][0] + ': ' + nombre(e.a.id) + (e.a.id === e.de.id ? ' se supera a sí mismo' : ' le quita el récord a ' + nombre(e.de.id))), el('span', 'est-abierta', T[e.k][1](e.de.v) + ' → ' + T[e.k][1](e.a.v) + ' · ' + ago(e.a.m.t))); h.appendChild(p); });
+  ev.filter(e => !(CFG.recordsOff || []).includes(e.k)).slice(-10).reverse().forEach(e => { const p = el('div', 'pl'); p.append(el('span', '', T[e.k][0] + ': ' + nombre(e.a.id) + (e.a.id === e.de.id ? ' se supera a sí mismo' : ' le quita el récord a ' + nombre(e.de.id))), el('span', 'est-abierta', T[e.k][1](e.de.v) + ' → ' + T[e.k][1](e.a.v) + ' · ' + ago(e.a.m.t))); h.appendChild(p); });
   box.appendChild(h);
 }
 function abrirPerfil(id) { perfilId = id; verMas = 15; renderPerfil(); const d = document.getElementById('perfil'); if (!d.open) d.showModal(); }
@@ -579,7 +598,7 @@ function resolver(b) {
 }
 function cuenta(votante, mes) {
   let vic = 0, der = 0;
-  for (const m of ELEG) { const x = m.p[votante]; if (m.t >= ANCLA && x && mesKey(new Date(m.t)) === mes) { if (x[0] === 1) vic++; else der++; } }
+  for (const m of ELEG) { const x = m.p[votante]; if (m.t >= REINICIO && x && mesKey(new Date(m.t)) === mes) { if (x[0] === 1) vic++; else der++; } }
   let saldo = INICIAL + vic * BONUS_VICTORIA - der * PENAL, juego = 0, g = 0, p = 0;
   for (const r of resultados) {
     if (r.b.votante !== votante || mesKey(new Date(r.b.creada)) !== mes) continue;
@@ -609,7 +628,7 @@ async function cargar() {
 }
 async function datosApuestas() {
   if (filas === null) await cargar();
-  if (Array.isArray(filas)) resultados = vivas.filter(b => Date.parse(b.creada) >= ANCLA).map(b => ({ b, ...resolver(b) }));
+  if (Array.isArray(filas)) resultados = vivas.filter(b => Date.parse(b.creada) >= REINICIO).map(b => ({ b, ...resolver(b) }));
 }
 function selJugador(vacio) {
   const s = el('select'); s.appendChild(new Option(vacio, ''));
@@ -636,7 +655,7 @@ function tabApostar(box) {
   f.appendChild(el('h2', '', '1. Elige jugador'));
   f.appendChild(chips(data.jugadores.map(j => [j.id, nombre(j.id), j.id === yo ? 'eres tú' : live.has(j.id) ? 'en partida' : '']), sel.jugador, k => { sel.jugador = k; renderApuestas(); }));
   f.appendChild(el('h2', '', '2. ¿Qué apuestas sobre su siguiente partida?'));
-  f.appendChild(chips(TIPOS, sel.tipo, k => { sel.tipo = k; sel.dir = TEAM.includes(k) ? 'mi' : 'mas'; if (k === 'dm' && sel.linea < 1000) sel.linea = 20000; if (STATLINE.includes(k) && k !== 'dm' && sel.linea > 99) sel.linea = 3; renderApuestas(); }));
+  f.appendChild(chips(TIPOS.filter(t => !(CFG.tiposOff || []).includes(t[0])), sel.tipo, k => { sel.tipo = k; sel.dir = TEAM.includes(k) ? 'mi' : 'mas'; if (k === 'dm' && sel.linea < 1000) sel.linea = 20000; if (STATLINE.includes(k) && k !== 'dm' && sel.linea > 99) sel.linea = 3; renderApuestas(); }));
   if (AYUDA[sel.tipo]) f.appendChild(el('p', 'muted', AYUDA[sel.tipo]));
   const prev = el('p', 'muted'), btn = el('button', 'go', 'Apostar'), msg = el('p', 'muted');
   const act = () => {
@@ -773,7 +792,7 @@ async function renderClas() {
   if (filas === undefined) { const b = el('div', 'box'); b.appendChild(el('p', 'muted', 'No se pudo cargar. Recarga la página en un momento.')); box.appendChild(b); return; }
   const F = data.jugadores.map(j => ({ id: j.id, v: 0, ...cuenta(j.id, MES) })).map(x => ({ ...x, v: x.saldo })).sort((a, b) => b.v - a.v);
   const tot = {};
-  for (const r of filas) if (/^C\d+$/.test(r.mes)) tot[r.votante] = (tot[r.votante] || 0) + suma(aciertos(r.mes, r.apuestas));
+  for (const r of filas) if (/^C\d+$/.test(r.mes) && cicloIni(kDe(r.mes)) >= REINICIO) tot[r.votante] = (tot[r.votante] || 0) + suma(aciertos(r.mes, r.apuestas));
   const P = Object.entries(tot).map(([id, v]) => ({ id, v })).sort((a, b) => b.v - a.v);
   const mg = [...F].sort((a, b) => b.g - a.g)[0];
   const res = el('div', 'cgrid'), PAL = ['#E8B64C', '#7DB1FF', '#3DD6A3'];
@@ -788,13 +807,85 @@ async function renderClas() {
   box.appendChild(g);
   const hs = el('div', 'box'); hs.appendChild(el('h2', 'sech', 'Historial semanal'));
   if (cicloAhora() < 1) hs.appendChild(el('p', 'muted', 'La primera semana termina el ' + fecha(cicloIni(1) - 1) + '. Entonces saldrá aquí quién fue el mejor, el manco y el ganador de las predicciones.'));
-  for (let k = cicloAhora() - 1; k >= 0; k--) {
+  for (let k = cicloAhora() - 1; k >= 0 && cicloIni(k) >= REINICIO; k--) {
     const r = resumenCiclo(k), pr = filas.filter(f => f.mes === 'C' + k).map(f => [f.votante, suma(aciertos('C' + k, f.apuestas))]).sort((a, b) => b[1] - a[1])[0];
     const d = el('div', 'pl'); d.append(el('span', '', 'Semana del ' + fecha(cicloIni(k))), el('span', '', (r ? 'Mejor: ' + nombre(r.mejor.id) + ' · Manco: ' + nombre(r.manco.id) : 'Sin datos suficientes') + (pr ? ' · Predicciones: ' + nombre(pr[0]) + ' (' + pr[1] + ' pts)' : ''))); hs.appendChild(d);
   }
   box.appendChild(hs);
 }
 
+let CFG = {}, adminPin = sessionStorage.getItem('adm') || '';
+const CURIOS = [["sb", "Suele hacer la primera sangre"], ["pm", "Suele morir el primero"], ["ws", "Imparable: mejor racha de victorias"], ["ls", "El gafado: peor racha de derrotas"], ["kda", "El carry: mejor KDA"], ["kdaw", "El regalador: peor KDA"], ["kam", "El kamikaze: más muertes por partida"], ["adi", "El adicto: más partidas jugadas"], ["tk", "El que más tarda en su primera kill"], ["tkf", "Gatillo rápido: primera kill más temprana"], ["vis", "Rey de la visión: más guardianes"], ["cie", "El ciego: menos guardianes de visión"], ["dmg", "Máquina de daño por partida"], ["tor", "Destructor de torretas e inhibidores"], ["cs", "El granjero: más minions por partida"], ["cam", "El comodín: más campeones diferentes"], ["one", "El one-trick: menos campeones distintos"], ["rk", "Récord de asesinatos en una partida"], ["rd", "La partida más negra: más muertes"], ["ra", "Récord de asistencias en una partida"], ["rdm", "Récord de daño en una partida"], ["int", "El intocable: partidas sin morir"], ["pac", "El pacifista: menos asesinatos"], ["buho", "El búho nocturno: partidas de 0 a 6 h"]], RECS = [["md", "Más muertes en una partida"], ["mk", "Más asesinatos en una partida"], ["ma", "Más asistencias en una partida"], ["dmg", "Más daño en una partida"], ["kda", "Mejor KDA en una partida"], ["cs", "Más minions en una partida"], ["csm", "Más minions por minuto"], ["vis", "Más puntuación de visión"], ["gold", "Más oro en una partida"], ["cw", "Más guardianes de control"], ["tor", "Más torretas e inhibidores"], ["lar", "Partida más larga"], ["cor", "Partida más corta"], ["fk", "Primera kill más rápida"], ["fkl", "Primera kill más tardía"], ["ws", "Mayor racha de victorias"], ["ls", "Mayor racha de derrotas"], ["dia", "Más partidas en un día"]];
+const COLAS = [[420, 'Clasificatoria Solo/Dúo'], [440, 'Clasificatoria Flexible'], [400, 'Normal Draft'], [430, 'Normal a ciegas'], [450, 'ARAM'], [490, 'Partida rápida']];
+function aplicarConfig() {
+  const e = CFG.eco || {};
+  INICIAL = e.inicial ?? 1000; BONUS_VICTORIA = e.bonus ?? 100; PENAL = e.penal ?? 60; PTS = e.pts ?? 100; PTS_LIGA = e.ptsLiga ?? 300; PTS_LIGA_PARCIAL = e.ptsLigaParcial ?? 100; PLAZO_MS = (e.plazoH ?? 72) * 36e5;
+  ANCLA = CFG.ancla ?? Date.parse('2026-12-06T00:00:00+01:00'); REINICIO = Math.max(ANCLA, CFG.reinicio ?? 0);
+  if (CFG.titulo) { document.title = CFG.titulo; document.getElementById('h1').textContent = CFG.titulo; }
+  const bn = document.getElementById('banner'); bn.style.display = CFG.bannerOn === false ? 'none' : '';
+  const src = CFG.foto || 'banner.jpg'; if (bn.getAttribute('src') !== src) bn.src = src;
+}
+async function cargarConfig() {
+  try { const r = await fetch(SB_URL + '/rest/v1/config?select=*', { headers: cab() }); const L = await r.json(); if (Array.isArray(L)) { CFG = {}; L.forEach(x => CFG[x.clave] = x.valor); } } catch {}
+  aplicarConfig();
+}
+async function rpc(fn, args) { const r = await fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { ...cab(), 'Content-Type': 'application/json' }, body: JSON.stringify(args) }); if (!r.ok) throw 0; return r.json(); }
+async function guardarCfg(clave, valor) { const res = await rpc('admin_guardar', { p_admin: adminPin, p_clave: clave, p_valor: valor }); if (res === 'ok') { CFG[clave] = valor; aplicarConfig(); } return res; }
+const pin4 = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 10000).padStart(4, '0');
+function leerFoto(file) { return new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => { const i = new Image(); i.onload = () => { const w = Math.min(1200, i.width), h = Math.round(i.height * w / i.width), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(i, 0, 0, w, h); ok(c.toDataURL('image/jpeg', 0.8)); }; i.onerror = ko; i.src = r.result; }; r.onerror = ko; r.readAsDataURL(file); }); }
+function renderAdmin() {
+  const box = document.getElementById('vAdmin'); box.textContent = '';
+  box.appendChild(el('h2', 'sech big', 'PANEL DE ADMINISTRADOR'));
+  if (!adminPin) {
+    const f = el('div', 'box form'), i = el('input'), b = el('button', 'go', 'Entrar'), m = el('p', 'muted');
+    i.type = 'password'; i.placeholder = 'Código de administrador'; i.autocomplete = 'off';
+    b.onclick = async () => { b.disabled = true; m.textContent = 'Comprobando…'; try { const r = await rpc('admin_ok', { p_pin: i.value }); if (r === 'ok') { adminPin = i.value; sessionStorage.setItem('adm', adminPin); renderAdmin(); return; } m.textContent = r === 'bloqueado' ? 'Demasiados intentos. Espera 10 minutos.' : 'Código incorrecto.'; } catch { m.textContent = 'No se pudo comprobar. Inténtalo otra vez.'; } b.disabled = false; };
+    f.append(el('h2', '', 'Acceso'), i, b, m); box.appendChild(f); return;
+  }
+  const seccion = (t, ayuda) => { const b = el('div', 'box form adm'); b.appendChild(el('h2', '', t)); if (ayuda) b.appendChild(el('p', 'muted', ayuda)); box.appendChild(b); return b; };
+  const boton = (b, texto, fn) => { const bt = el('button', 'go', texto), m = el('p', 'muted'); bt.onclick = async () => { bt.disabled = true; m.textContent = 'Guardando…'; try { const r = await fn(); m.textContent = r === 'ok' || r === undefined ? 'Guardado.' : { pin: 'El código de administrador ya no es válido.', bloqueado: 'Demasiados intentos. Espera 10 minutos.', datos: 'Datos no válidos.' }[r] || 'No se pudo guardar.'; } catch { m.textContent = 'No se pudo guardar. Inténtalo otra vez.'; } bt.disabled = false; }; b.append(bt, m); };
+  const checks = (b, items, marcados) => { const L = []; items.forEach(([k, t]) => { const l = el('label', 'chk'), i = el('input'); i.type = 'checkbox'; i.checked = marcados.includes(k); l.append(i, el('span', '', t)); b.appendChild(l); L.push([k, i]); }); return () => L.filter(([, i]) => i.checked).map(([k]) => k); };
+  const salir = el('button', '', 'Cerrar sesión de administrador'); salir.onclick = () => { adminPin = ''; sessionStorage.removeItem('adm'); vista = 'ranking'; render(); }; box.appendChild(salir);
+  // jugadores
+  const lista = [...(CFG.jugadores || data.jugadores.map(j => j.id))];
+  const bj = seccion('Jugadores', 'Quita o añade cuentas (Riot ID con #). Los cambios llegan a la web en unos minutos, cuando se ejecute la acción de GitHub. Cada jugador nuevo recibe un código de 4 cifras.');
+  const cont = el('div'); bj.appendChild(cont);
+  const pintar = () => { cont.textContent = ''; lista.forEach((id, i) => { const r = el('div', 'pl'), a = el('div', 'chips'), q = el('button', 'ch', 'Quitar'), c = el('button', 'ch', 'Nuevo código'); q.onclick = () => { lista.splice(i, 1); pintar(); }; c.onclick = async () => { const p = pin4(); try { c.textContent = (await rpc('admin_pin', { p_admin: adminPin, p_votante: id, p_pin: p })) === 'ok' ? 'Código: ' + p : 'Error'; } catch { c.textContent = 'Error'; } }; a.append(c, q); r.append(el('span', '', id), a); cont.appendChild(r); }); };
+  pintar();
+  const ni = el('input'), nb = el('button', '', 'Añadir jugador'), nm = el('p', 'muted'); ni.placeholder = 'NombreDeInvocador#TAG';
+  nb.onclick = async () => { const id = ni.value.trim(); if (!/^.+#.+$/.test(id) || lista.includes(id)) { nm.textContent = 'Escribe un Riot ID válido con #, que no esté ya en la lista.'; return; } const p = pin4(); try { const r = await rpc('admin_pin', { p_admin: adminPin, p_votante: id, p_pin: p }); if (r !== 'ok') throw 0; lista.push(id); ni.value = ''; pintar(); nm.textContent = 'Añadido. Código de ' + id + ': ' + p + '. Dáselo en privado y pulsa Guardar lista.'; } catch { nm.textContent = 'No se pudo añadir.'; } };
+  bj.append(ni, nb, nm); boton(bj, 'Guardar lista de jugadores', () => guardarCfg('jugadores', lista));
+  // colas
+  const bc = seccion('Partidas que cuentan', 'Qué modos de juego entran en el ranking y las estadísticas.'), gc = checks(bc, COLAS, CFG.colas || data.colas || []);
+  boton(bc, 'Guardar', () => { const v = gc(); return v.length ? guardarCfg('colas', v) : 'datos'; });
+  // curiosidades, récords, apuestas
+  const vis = (todas, off) => todas.map(x => x[0]).filter(k => !(off || []).includes(k));
+  const bu = seccion('Curiosidades visibles', 'Marca las que quieres que se vean en el Ranking.'), gu = checks(bu, CURIOS, vis(CURIOS, CFG.curiosOff));
+  boton(bu, 'Guardar', () => { const v = gu(); return guardarCfg('curiosOff', CURIOS.map(x => x[0]).filter(k => !v.includes(k))); });
+  const br = seccion('Récords visibles', 'Marca los récords que quieres que se vean.'), gr = checks(br, RECS, vis(RECS, CFG.recordsOff));
+  boton(br, 'Guardar', () => { const v = gr(); return guardarCfg('recordsOff', RECS.map(x => x[0]).filter(k => !v.includes(k))); });
+  const ba = seccion('Tipos de apuesta permitidos', 'Qué se puede apostar sobre la siguiente partida.'), ga = checks(ba, TIPOS, vis(TIPOS, CFG.tiposOff));
+  boton(ba, 'Guardar', () => { const v = ga(); return guardarCfg('tiposOff', TIPOS.map(x => x[0]).filter(k => !v.includes(k))); });
+  // economía
+  const be = seccion('Fichas y puntos', 'Números de la economía. Los cambios se aplican al instante a todos.'), eco = [['inicial', 'Fichas al empezar el mes', INICIAL], ['bonus', 'Fichas por cada victoria', BONUS_VICTORIA], ['penal', 'Fichas que se pierden por derrota', PENAL], ['pts', 'Puntos por acierto en predicciones', PTS], ['ptsLiga', 'Puntos por la liga exacta', PTS_LIGA], ['ptsLigaParcial', 'Puntos si solo cambia de liga', PTS_LIGA_PARCIAL], ['plazoH', 'Horas para hacer predicciones', PLAZO_MS / 36e5]], campos = {}, rw = el('div', 'rows');
+  eco.forEach(([k, t, v]) => { const l = el('label', '', t), i = el('input'); i.type = 'number'; i.min = 0; i.value = v; campos[k] = i; l.appendChild(i); rw.appendChild(l); }); be.appendChild(rw);
+  boton(be, 'Guardar', () => { const o = {}; for (const k in campos) { const n = Number(campos[k].value); if (!(n >= 0)) return 'datos'; o[k] = n; } return guardarCfg('eco', o); });
+  // discord
+  const bd = seccion('Avisos de Discord', 'Qué avisos manda el bot.'), DF = [['inicioPartida', 'Cuando alguien empieza una partida'], ['resultados', 'Resultado de cada partida'], ['rangos', 'Subidas y bajadas de rango'], ['semana', 'Resumen y recordatorios semanales']], dd = Object.assign({ inicioPartida: true, resultados: true, rangos: true, semana: true }, CFG.discord || {}), gd = checks(bd, DF, DF.map(x => x[0]).filter(k => dd[k]));
+  boton(bd, 'Guardar', () => { const v = gd(); return guardarCfg('discord', Object.fromEntries(DF.map(x => [x[0], v.includes(x[0])]))); });
+  // apariencia
+  const bp = seccion('Apariencia', 'Título de la página y foto del grupo.'), ti = el('input'), bo = el('label', 'chk'), bi = el('input'), fi = el('input'), pv = el('img', 'prev');
+  ti.value = CFG.titulo || ''; ti.placeholder = 'PlazaSide LOL'; bi.type = 'checkbox'; bi.checked = CFG.bannerOn !== false; bo.append(bi, el('span', '', 'Mostrar la foto del grupo arriba'));
+  fi.type = 'file'; fi.accept = 'image/*'; pv.src = CFG.foto || 'banner.jpg'; let nueva = null;
+  fi.onchange = async () => { try { nueva = await leerFoto(fi.files[0]); pv.src = nueva; } catch { nueva = null; } };
+  const rf = el('button', '', 'Volver a la foto original'); rf.onclick = () => { nueva = ''; pv.src = 'banner.jpg'; };
+  bp.append(ti, bo, fi, pv, rf);
+  boton(bp, 'Guardar', async () => { let r = await guardarCfg('titulo', ti.value.trim()); if (r === 'ok') r = await guardarCfg('bannerOn', bi.checked); if (r === 'ok' && nueva !== null) r = await guardarCfg('foto', nueva); return r; });
+  // reinicio
+  const bz = seccion('Zona delicada', 'Reiniciar pone a cero las fichas, las apuestas y los puntos de las predicciones de todos desde este momento. No borra el historial de partidas.'), rz = el('button', '', 'Reiniciar puntos y fichas ahora');
+  rz.onclick = async () => { if (!confirm('Esto reinicia los puntos y las fichas de todos. ¿Seguro?')) return; try { rz.textContent = (await guardarCfg('reinicio', Date.now())) === 'ok' ? 'Reiniciado.' : 'No se pudo reiniciar.'; } catch { rz.textContent = 'No se pudo reiniciar.'; } };
+  bz.appendChild(rz);
+}
 const dlg = document.getElementById('perfil');
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 function aplicar(d, auto) {
@@ -805,8 +896,9 @@ function aplicar(d, auto) {
 function cargarDatos(auto) {
   return fetch('data.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(d => aplicar(d, auto)).catch(() => { if (!data) document.getElementById('estado').textContent = 'Aún no hay datos. Ejecuta la acción "Actualizar ranking" en GitHub.'; });
 }
-cargarDatos(false);
-setInterval(() => { if (!document.hidden) cargarDatos(true); }, 60000);
+cargarConfig().then(() => cargarDatos(false));
+setInterval(() => { if (!document.hidden) cargarConfig().then(() => cargarDatos(true)); }, 60000);
+document.getElementById('adminLink').onclick = e => { e.preventDefault(); vista = 'admin'; render(); window.scrollTo(0, 0); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) cargarDatos(true); });
 window.addEventListener('pageshow', e => { if (e.persisted) cargarDatos(true); });
 render();
